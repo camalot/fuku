@@ -27,7 +27,7 @@ export interface TelnetConnectRequest {
   port: number
 }
 
-/** Returned by the telnet bridge once it exists. Placeholder shape. */
+/** A short-lived, single-use ticket for the telnet WebSocket. */
 export interface TelnetSessionResponse {
   sessionId: string
   /** WebSocket URL to attach to for the byte stream. */

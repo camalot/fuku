@@ -137,7 +137,7 @@ describe('api-backed commands', () => {
     expect(t.text()).toContain('status: cannot reach the fuku API (offline?)')
   })
 
-  it('telnet lists hosts, and wrappers use the stub path on 501', async () => {
+  it('telnet lists hosts and reports bridge errors', async () => {
     const doc = 'docs/deferred/telnet-bridge.md'
     const t = await createTestTerminal({
       api: {
@@ -166,7 +166,7 @@ describe('api-backed commands', () => {
     expect(t.text()).toContain('batmud.bat.org:23')
     await t.run('telehack')
     expect(t.text()).toContain('Trying telehack.com:23...')
-    expect(t.text()).toContain(`See ${doc}`)
+    expect(t.text()).toContain('telnet: not implemented')
     await t.run('telnet batmud 99999')
     expect(t.text()).toContain('telnet: invalid port: 99999')
   })

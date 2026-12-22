@@ -1,5 +1,7 @@
 import {
   memo,
+  lazy,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,6 +11,10 @@ import {
   type SyntheticEvent,
 } from 'react'
 import type { Line, TerminalSession } from '../terminal/session'
+
+const InteractiveTerminal = lazy(() =>
+  import('./InteractiveTerminal').then(module => ({ default: module.InteractiveTerminal })),
+)
 
 const LineView = memo(function LineView({ line }: { line: Line }) {
   const art = /[█╔╗╚╝║═]/.test(line.text)
@@ -36,6 +42,10 @@ export function Terminal({ session }: { session: TerminalSession }) {
   useLayoutEffect(() => {
     setCaret(inputRef.current?.selectionStart ?? snap.inputValue.length)
   }, [snap.inputValue])
+
+  useLayoutEffect(() => {
+    if (!snap.screen) inputRef.current?.focus()
+  }, [snap.screen])
 
   const syncCaret = (e: SyntheticEvent<HTMLInputElement>) =>
     setCaret(e.currentTarget.selectionStart ?? e.currentTarget.value.length)
@@ -91,6 +101,13 @@ export function Terminal({ session }: { session: TerminalSession }) {
   const { input, inputValue, lines } = snap
   const shown = input?.secret ? (input.mask ? '*'.repeat(inputValue.length) : '') : inputValue
   const at = input?.secret && !input.mask ? 0 : Math.min(caret, shown.length)
+
+  if (snap.screen)
+    return (
+      <Suspense fallback={<div className="term">Opening terminal...</div>}>
+        <InteractiveTerminal screen={snap.screen} />
+      </Suspense>
+    )
 
   return (
     <div

@@ -88,14 +88,20 @@ describe('telnet routes', () => {
     expect(res.json().error).toBe('host_not_allowed')
   })
 
-  it('answers 501 for an allowed host until the bridge exists', async () => {
+  it('creates a short-lived ticket for an allowed host', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/telnet/sessions',
       payload: { host: 'telehack.com', port: 23 },
     })
-    expect(res.statusCode).toBe(501)
-    expect(res.json().doc).toBe('docs/deferred/telnet-bridge.md')
+    expect(res.statusCode).toBe(200)
+    expect(res.json().wsUrl).toMatch(/^\/api\/telnet\/sessions\/[^/]+\/ws$/)
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: '/api/telnet/sessions',
+      payload: { host: 'telehack.com', port: 23 },
+    })
+    expect(duplicate.statusCode).toBe(429)
   })
 
   it('validates the request body', async () => {

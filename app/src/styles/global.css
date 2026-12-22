@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'Warale';
+  src: url('../assets/warale.woff') format('woff');
+  font-display: swap;
+}
+
 /* Design tokens. Theme = phosphor colour; the dark backgrounds never change. */
 :root {
   color-scheme: dark;
@@ -42,6 +48,12 @@
   --font: 'IBM Plex Mono', ui-monospace, monospace;
   --font-size: clamp(13px, 0.5vw + 11px, 19px);
   --line-height: 1.4;
+}
+
+:root[data-font='warale'] {
+  --font: 'Warale', monospace;
+  --font-size: clamp(10px, 1vw + 8px, 20px);
+  --line-height: 1.2;
 }
 
 *,

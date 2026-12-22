@@ -25,6 +25,16 @@ html[data-crt='off'] .term {
   scrollbar-color: var(--fg-dim) transparent;
 }
 
+.term-interactive {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+}
+
+.term-interactive .xterm {
+  width: max-content;
+}
+
 .term-line,
 .term-input-row {
   white-space: pre-wrap;

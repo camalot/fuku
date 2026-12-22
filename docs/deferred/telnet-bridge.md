@@ -1,43 +1,41 @@
 # Telnet / BBS / MUD bridge
 
-**Status:** Stub
+**Status:** Implemented, with operational follow-up
 
-## Goal
+`telnet <id>` and the host shortcut commands attach an 80x24 terminal to an
+allowlisted remote server through the API. Input is character-at-a-time; Ctrl+C
+is sent to the remote program and **Ctrl+]** disconnects locally.
 
-Typing `telehack`, `batmud` or `mystic-anet` (or `telnet <host>`) connects the visitor to the real remote server, with the terminal acting as the telnet client.
+The bridge accepts only exact host/port pairs in `shared/src/remote-hosts.ts`.
+Add entries there to extend the allowlist. Each entry can select UTF-8 (default)
+or CP437; the Mystic entry uses CP437. The browser decodes text after the API
+removes Telnet negotiation, so split UTF-8 characters are preserved.
 
-Browsers cannot open raw TCP sockets, so the API relays: **browser <-> WebSocket <-> API <-> TCP <-> remote host**.
+The API issues a 30-second, single-use WebSocket ticket, bound to the client's
+IP. WebSocket origins must match the request host. DNS results are checked for
+public addresses before connecting, and the checked address is used directly.
+The relay supports BINARY, ECHO, SGA, TTYPE (`xterm`), and NAWS (80x24), rejects
+unsupported options, and limits sessions to one per client IP and 100 total.
+Connection creation is limited to five per IP and 300 globally per minute.
+Connections have a 15-second connect timeout, five-minute idle timeout,
+30-minute maximum lifetime, per-direction byte-rate limits, and bounded buffers.
 
-## What exists today
+Deploy the frontend and API on the same origin and forward WebSocket upgrades.
+When using a reverse proxy, configure trusted client IP handling carefully:
+without trusted proxy configuration, visitors may share the proxy's IP and
+therefore its single-session limit. Never trust arbitrary forwarded-IP headers.
+Limits are per API process; use a shared gateway rate limit when running multiple
+instances. The development proxy forwards upgrades.
 
-- `shared/src/remote-hosts.ts`: the host list. It is also the **allowlist**.
-- `POST /api/telnet/sessions`: validates the body, rejects non-allowlisted hosts with 403, then answers **501** with `doc: docs/deferred/telnet-bridge.md`.
-- `GET /api/telnet/hosts`.
-- `app/src/commands/network.ts`: `telnet` and the generated wrapper commands call `connectTelnet()`, which prints "not implemented" on 501.
-- `TelnetSessionResponse` in `shared/src/api.ts` is a placeholder shape (`sessionId`, `wsUrl`).
+Telnet is **unencrypted** between the API and the remote server. Do not send
+passwords or sensitive data. HTTPS protects only the browser-to-API leg.
 
-## Open questions
+## Remaining work
 
-- **Mystic ANet port.** `mystic-anet.online:23` is a placeholder; confirm the real telnet port. Check the other two as well.
-- Permission: are we happy relaying traffic to these third-party servers from our IP? Rate limits and abuse handling (a relay can be used to hammer a server).
-- Allowlist only, forever? Or allow arbitrary hosts behind auth? Arbitrary hosts means SSRF to internal networks; if ever allowed, block private ranges after DNS resolution.
-- Should the relay use `ssh`/TLS variants where the remote offers them?
-
-## Proposed approach
-
-1. **API:** add `@fastify/websocket`. `POST /api/telnet/sessions` creates a session record and returns `{ sessionId, wsUrl }`. `GET /api/telnet/sessions/:id/ws` upgrades and opens a `net.Socket` to the allowlisted host.
-2. **Protocol:** implement telnet option negotiation server-side (IAC DO/DONT/WILL/WONT), at minimum: ECHO, SGA, TTYPE (`xterm`), NAWS (window size), and binary mode. Strip IAC sequences before forwarding text to the browser.
-3. **Limits:** one session per client IP, idle timeout, max session length, max bytes/sec, close on slow consumers.
-4. **App:** `connectTelnet()` opens the WebSocket and runs a loop inside the command: remote bytes go to `io.write`, each line from `io.readLine` is sent to the socket. Ctrl+C should close the connection or be forwarded; pick one (suggest a local escape like `Ctrl+]` as in real telnet).
-5. **Rendering:** remote servers send ANSI escapes and CP437 box drawing. This depends on [crt-rendering.md](crt-rendering.md) (ANSI colour support) and on a font with CP437 glyphs.
-6. **Line vs character mode:** MUDs mostly work line-by-line, BBS menus often want single keypresses. `readLine` is line-based; a `readKey()` on `Io` is probably needed.
-
-## Tasks
-
-- [ ] Confirm hosts and ports
-- [ ] WebSocket relay + telnet negotiation in `api/`
-- [ ] Session limits and abuse protection
-- [ ] `Io.readKey()` / raw mode
-- [ ] ANSI renderer (see crt-rendering.md)
-- [ ] Replace the 501 path in `connectTelnet()`
-- [ ] Tests: relay against a local fake telnet server
+- Confirm the current hosts and ports with their operators. The Mystic port is
+  still a placeholder; an allowlist entry is not a guarantee of availability or
+  permission to relay traffic.
+- Review operational rate limits and permission with the third-party hosts.
+- Add SSH/TLS variants if required.
+- Telnet local-echo behavior and uncommon negotiation options may differ across
+  servers; test additional BBS and MUD software before claiming broad coverage.

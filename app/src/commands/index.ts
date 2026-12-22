@@ -11,7 +11,7 @@ import { help, man } from './help'
 import { neofetch } from './neofetch'
 import { motd, status, telnet, telnetWrappers } from './network'
 import { grep, head, sort, tail, wc } from './streams'
-import { cookie, joshua, matrix, neo, otv } from './fun'
+import { joshua, matrix, neo, otv } from './fun'
 
 /**
  * Every command shipped with the site. To add one: write it in this folder
@@ -63,7 +63,6 @@ export const defaultCommands: readonly Command[] = [
   neo,
   joshua,
   otv,
-  cookie,
   // display
   theme,
   font,

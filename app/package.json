@@ -13,6 +13,7 @@
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/vt323": "^5.3.1",
     "@fuku/shared": "workspace:*",
+    "@xterm/xterm": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -24,6 +24,15 @@ export interface ReadLineOptions {
   complete?: (line: string, cursor?: number) => Completion | null
 }
 
+/** An alternate 80x24 terminal screen for interactive programs. */
+export interface TerminalScreen {
+  write(text: string): void
+  onOutput(listener: (text: string, consumed: () => void) => void): () => void
+  onInput(listener: (text: string) => void): () => void
+  input(text: string): void
+  close(): void
+}
+
 /**
  * What a command sees of the terminal. Think of it as stdin/stdout.
  * `readLine` and `sleep` reject with an AbortError when the user presses Ctrl+C.
@@ -35,6 +44,7 @@ export interface Io {
   writeln(text?: string, tone?: Tone): void
   error(text: string): void
   clear(): void
+  openScreen(): TerminalScreen
   readLine(options?: ReadLineOptions): Promise<string>
   sleep(ms: number): Promise<void>
   playTone(frequency: number, durationMs: number): Promise<void>

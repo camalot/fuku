@@ -1,8 +1,8 @@
 # command ideas
 
-The commands below are implemented as text-driven scenes using original dialogue,
-locally generated terminal art, and a synthesized tone; they do not load external
-movie audio or imagery. Scene steps share the helpers in `app/src/commands/scenes.ts`.
+`matrix`, `neo`, `joshua`, and `otv` are implemented as text-driven scenes using
+locally generated terminal art and a synthesized tone. Scene steps share the helpers
+in `app/src/commands/scenes.ts`. The `cookie` idea is not implemented.
 
 ## matrix /usr/local/bin
 

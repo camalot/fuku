@@ -65,14 +65,4 @@ describe('interactive fun commands', () => {
     expect(t.text()).toContain('YOU SOLVED IT. NICE WORK.')
   }, 10_000)
 
-  it('shows the cookie scene until the expected response', async () => {
-    const t = await createTestTerminal()
-    await t.send('cookie')
-    await waitForInput(t, 'Type cookie and press Enter to return: ')
-    expect(t.text()).toContain('A WARM COOKIE APPEARS ON YOUR TERMINAL.')
-    expect(t.text()).toContain('################')
-    await t.send('cookie')
-    await t.session.whenPrompt()
-    expect(t.session.shell.env['?']).toBe('0')
-  })
 })

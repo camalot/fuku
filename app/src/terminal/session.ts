@@ -4,8 +4,9 @@ import { AbortError } from './abort'
 import { runBoot } from './boot'
 import { installCommands } from './install'
 import type { CommandRegistry } from './registry'
+import { InteractiveScreen } from './screen'
 import { Shell } from './shell'
-import type { DisplayHost, Io, ReadLineOptions, Tone } from './types'
+import type { DisplayHost, Io, ReadLineOptions, TerminalScreen, Tone } from './types'
 
 export interface Line {
   id: number
@@ -24,6 +25,7 @@ export interface SessionSnapshot {
   /** Non-null while something (the shell or a program) is waiting for a line of input. */
   input: InputView | null
   inputValue: string
+  screen: TerminalScreen | null
 }
 
 export interface SessionDeps {
@@ -53,6 +55,7 @@ export class TerminalSession {
   private lines: Line[] = [{ id: 0, text: '', tone: 'normal' }]
   private nextId = 1
   private active: ActiveRead | null = null
+  private screen: TerminalScreen | null = null
   private inputValue = ''
   private historyIndex = -1
   private draft = ''
@@ -292,6 +295,16 @@ export class TerminalSession {
         this.emit()
       },
       clear: () => this.clearScreen(),
+      openScreen: () => {
+        if (this.screen) throw new Error('a terminal screen is already active')
+        const screen = new InteractiveScreen(() => {
+          if (this.screen === screen) this.screen = null
+          this.emit()
+        })
+        this.screen = screen
+        this.emit()
+        return screen
+      },
       readLine: (options = {}) => this.readLine(options, signal),
       sleep: ms => this.sleep(ms, signal),
       playTone: (frequency, durationMs) => this.playTone(frequency, durationMs, signal),
@@ -450,6 +463,7 @@ export class TerminalSession {
           }
         : null,
       inputValue: this.inputValue,
+      screen: this.screen,
     }
   }
 

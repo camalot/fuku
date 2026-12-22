@@ -1,5 +1,7 @@
 import { findRemoteHost, REMOTE_HOSTS, type RemoteHost } from '@fuku/shared'
 import { ApiError } from '../api/client'
+import { AbortError } from '../terminal/abort'
+import { decodeCp437, encodeCp437 } from '../terminal/encoding'
 import type { Command, CommandContext } from '../terminal/types'
 import { reportApiError } from './util'
 
@@ -35,24 +37,87 @@ export const status: Command = {
   },
 }
 
-/**
- * Ask the API to open a bridge to a remote host.
- * STUB: the API answers 501 until the bridge exists (docs/deferred/telnet-bridge.md).
- * When it is built, replace the body of this function with a terminal-attached session.
- */
-export async function connectTelnet(ctx: CommandContext, host: RemoteHost): Promise<number> {
-  const { io, api } = ctx
+export async function connectTelnet(
+  ctx: Pick<CommandContext, 'io' | 'api' | 'signal'>,
+  host: RemoteHost,
+): Promise<number> {
+  const { io, api, signal } = ctx
   io.writeln(`Trying ${host.host}:${host.port}...`)
   try {
-    await api.telnetConnect({ host: host.host, port: host.port })
-    io.writeln('Connected.')
-    return 0
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 501) {
-      io.writeln('The telnet bridge is not implemented yet (stub).', 'dim')
-      if (err.body?.doc) io.writeln(`See ${err.body.doc}`, 'dim')
-      return 1
+    const { wsUrl } = await api.telnetConnect({ host: host.host, port: host.port })
+    if (signal.aborted) throw new AbortError()
+    const url = new URL(wsUrl, window.location.href)
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    const screen = io.openScreen()
+    try {
+      return await new Promise<number>((resolve, reject) => {
+        const socket = new WebSocket(url)
+        socket.binaryType = 'arraybuffer'
+        const decoder = new TextDecoder()
+        const encoder = new TextEncoder()
+        let finished = false
+        let localClose = false
+        const finish = (error?: Error, code = 0): void => {
+          if (finished) return
+          finished = true
+          signal.removeEventListener('abort', onAbort)
+          unsubscribe()
+          if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.close()
+          if (error) reject(error)
+          else resolve(code)
+        }
+        const onAbort = (): void => finish(new AbortError())
+        const unsubscribe = screen.onInput(text => {
+          if (text.includes('\x1d')) {
+            localClose = true
+            finish()
+            return
+          }
+          if (socket.readyState !== WebSocket.OPEN) return
+          const input = text.replace(/\r(?!\n)/g, '\r\n')
+          const bytes = host.encoding === 'cp437' ? encodeCp437(input) : encoder.encode(input)
+          if (!bytes) {
+            screen.write('\r\n[Character unavailable in CP437]\r\n')
+            return
+          }
+          if (socket.bufferedAmount + bytes.length > 256 * 1024) {
+            finish(new Error('Telnet input buffer limit exceeded'))
+            return
+          }
+          for (let offset = 0; offset < bytes.length; offset += 16 * 1024) {
+            socket.send(bytes.subarray(offset, offset + 16 * 1024))
+          }
+        })
+        signal.addEventListener('abort', onAbort, { once: true })
+        if (signal.aborted) {
+          onAbort()
+          return
+        }
+        socket.onopen = () => screen.write('Connecting... Press Ctrl+] to disconnect.\r\n')
+        socket.onmessage = event => {
+          if (!(event.data instanceof ArrayBuffer)) {
+            finish(new Error('Invalid data from telnet bridge'))
+            return
+          }
+          try {
+            const bytes = new Uint8Array(event.data)
+            screen.write(host.encoding === 'cp437' ? decodeCp437(bytes) : decoder.decode(bytes, { stream: true }))
+          } catch (error) {
+            finish(error instanceof Error ? error : new Error('Terminal output failed'))
+          }
+        }
+        socket.onerror = () => finish(new Error('Telnet bridge connection failed'))
+        socket.onclose = event => {
+          if (!localClose && event.code !== 1000) finish(new Error(event.reason || 'Telnet bridge disconnected'))
+          else finish()
+        }
+      })
+    } finally {
+      screen.close()
+      io.writeln('Connection closed.', 'dim')
     }
+  } catch (err) {
+    if (err instanceof AbortError) throw err
     if (err instanceof ApiError && err.status === 403) {
       io.error(`telnet: ${host.host}:${host.port} is not on the allowlist`)
       return 1

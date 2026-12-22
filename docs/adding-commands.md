@@ -28,15 +28,15 @@ Add it to `defaultCommands` in `app/src/commands/index.ts`. It then shows up in 
 
 ## What `run` receives (`CommandContext`)
 
-| Field      | Use                                                                                             |
-| ---------- | ----------------------------------------------------------------------------------------------- |
-| `args`     | Arguments after the command name (already unquoted, `$VAR`/`~` expanded)                        |
-| `io`       | `stdin` (async iterable), `write`, `writeln`, `error`, `clear`, `readLine`, `sleep`, `playTone` |
-| `shell`    | `cwd`, `env`, `history`, `vfs`, `resolve(path)`, `locate(name)`                                 |
-| `api`      | The typed API client                                                                            |
-| `display`  | Read/update theme, font, CRT                                                                    |
-| `registry` | All registered commands                                                                         |
-| `signal`   | Aborted on Ctrl+C. `io.readLine`, `io.sleep`, and `io.playTone` honour it                       |
+| Field      | Use                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `args`     | Arguments after the command name (already unquoted, `$VAR`/`~` expanded)                                      |
+| `io`       | `stdin` (async iterable), `write`, `writeln`, `error`, `clear`, `readLine`, `sleep`, `playTone`, `openScreen` |
+| `shell`    | `cwd`, `env`, `history`, `vfs`, `resolve(path)`, `locate(name)`                                               |
+| `api`      | The typed API client                                                                                          |
+| `display`  | Read/update theme, font, CRT                                                                                  |
+| `registry` | All registered commands                                                                                       |
+| `signal`   | Aborted on Ctrl+C. `io.readLine`, `io.sleep`, and `io.playTone` honour it                                     |
 
 Return a number for the exit code (default 0). Throwing is reported as `name: message` with exit code 1.
 
@@ -47,6 +47,7 @@ execution, including commands run through `sudo`. They default to false.
 
 - Errors go to `io.error`, with the `name: ` prefix, and return non-zero.
 - Interactive programs loop on `await io.readLine({ prompt })`. See `commands/chat.ts` and `commands/basic.ts`.
+- Full-screen programs can use `io.openScreen()` for an 80x24 ANSI terminal. Subscribe with `onInput`, write output with `write`, and always call `close()` in `finally`.
 - Stream commands consume piped or redirected input with `for await (const chunk of io.stdin)`.
 - Reusable text-driven scenes can use the helpers in `commands/scenes.ts`.
 - API calls: wrap in try/catch and use `reportApiError` from `commands/util.ts` so offline mode reads the same everywhere.
@@ -55,7 +56,7 @@ execution, including commands run through `sudo`. They default to false.
 
 ## Wrapping a remote host
 
-Add the host to `REMOTE_HOSTS` in `shared/src/remote-hosts.ts`. A shortcut command (`telehack`, `batmud`, ...) is generated from it automatically, and the host joins the API allowlist. The connection itself is still a stub: see [deferred/telnet-bridge.md](deferred/telnet-bridge.md).
+Add the host and port to `REMOTE_HOSTS` in `shared/src/remote-hosts.ts`. A shortcut command (`telehack`, `batmud`, ...) is generated from it automatically, and the exact host and port join the API allowlist. Set `encoding: 'cp437'` for legacy BBSes; otherwise UTF-8 is used. See [telnet-bridge.md](deferred/telnet-bridge.md) for limits and deployment considerations.
 
 ## Registering extra commands at runtime
 

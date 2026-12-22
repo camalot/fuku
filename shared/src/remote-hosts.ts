@@ -14,6 +14,8 @@ export interface RemoteHost {
   host: string
   port: number
   kind: RemoteHostKind
+  /** Character encoding used by the remote terminal. Defaults to UTF-8. */
+  encoding?: 'utf-8' | 'cp437'
   description: string
 }
 
@@ -33,6 +35,7 @@ export const REMOTE_HOSTS: readonly RemoteHost[] = [
     // TODO: port 23 is a placeholder - confirm the real telnet port.
     port: 23,
     kind: 'bbs',
+    encoding: 'cp437',
     description: 'A Mystic BBS',
   },
   {

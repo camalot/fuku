@@ -1,5 +1,5 @@
 export const THEMES = ['green', 'amber', 'white', 'cyan'] as const
-export const FONTS = ['vt323', 'plex'] as const
+export const FONTS = ['vt323', 'plex', 'warale'] as const
 
 export type ThemeName = (typeof THEMES)[number]
 export type FontName = (typeof FONTS)[number]
