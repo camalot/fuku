@@ -12,6 +12,9 @@ inputs:
   tag:
     description: 'The release tag (vX.Y.Z) to remove if it was created.'
     required: true
+  remove-release:
+    description: 'Whether this run created the release tag and may remove it.'
+    required: true
   git-user-name:
     description: 'Git user name for the rollback commit.'
     required: true
@@ -71,6 +74,7 @@ runs:
         GIT_USER_EMAIL: ${{ inputs.git-user-email }}
 
     - name: Remove release tag and GitHub release
+      if: ${{ inputs.remove-release == 'true' }}
       shell: bash
       run: |
         echo "::group::Remove ${TAG}"
