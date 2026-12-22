@@ -1,0 +1,488 @@
+# This workflow is managed by gh actions-lock.
+---
+name: Publish Release
+# dry-run (default: true) runs every step but changes nothing outside the workflow run:
+#   - the main-branch and repository-owner checks are skipped, so it can run from any branch
+#   - package.json versions are bumped locally and the diff is reported, but not committed or pushed
+#   - no changelog commit, no tags and no GitHub release (a release-notes preview is written instead)
+#   - the Docker image and provenance are built and saved as a workflow artifact, but not pushed
+on: # yamllint disable-line rule:truthy
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: >
+          Dry run: perform every step but publish nothing (no commits, tags, GitHub release or image
+          push). Uncheck to perform a real release. Real releases must run from main.
+        type: boolean
+        default: true
+      force-next-version:
+        description: 'Force the next version. Must be in the format vX.Y.Z. Tag must not exist.'
+        required: false
+        default: ''
+      docker-publish:
+        description: 'Whether to publish the Docker image to the registry.'
+        required: false
+        default: 'true'
+permissions: {}
+concurrency:
+  # a release must never overlap with another release; queue instead of cancelling
+  group: release
+  cancel-in-progress: false
+env:
+  ACT: ''
+  GIT_USER_NAME: 'github-actions[bot]'
+  GIT_USER_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com'
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      statuses: write
+      issues: write
+      pull-requests: write
+    outputs:
+      # the commit main is at when the release starts; the rollback job restores it on failure
+      base_sha: ${{ github.sha }}
+      current_version: ${{ steps.get.outputs.current_version }}
+      ver_major_minor_patch: ${{ steps.get.outputs.major_minor_patch }}
+      ver_major_minor: ${{ steps.get.outputs.major_minor }}
+      ver_major: ${{ steps.get.outputs.major }}
+      tag: ${{ steps.get.outputs.tag_major_minor_patch }}
+      tag_major: ${{ steps.get.outputs.tag_major }}
+      tag_major_minor: ${{ steps.get.outputs.tag_major_minor }}
+      tag_major_minor_patch: ${{ steps.get.outputs.tag_major_minor_patch }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Determine next version
+        id: get
+        uses: camalot/actions/version/get@v1.9.1
+        with:
+          default_version: v0.1.0
+          fail_on_default: true
+          enable_pr_comment: true
+          token: ${{ github.token }}
+        env:
+          FORCE_NEXT_VERSION: ${{ github.event.inputs.force-next-version || '' }}
+      - run: |
+          echo "next version: ${TAG}"
+        env:
+          CURRENT_VERSION: ${{ steps.get.outputs.current_version }}
+          TAG: ${{ steps.get.outputs.tag_major_minor_patch }}
+          VERSION: ${{ steps.get.outputs.major_minor_patch }}
+          TAG_MAJOR: ${{ steps.get.outputs.tag_major }}
+          TAG_MAJOR_MINOR: ${{ steps.get.outputs.tag_major_minor }}
+          TAG_MAJOR_MINOR_PATCH: ${{ steps.get.outputs.tag_major_minor_patch }}
+          VER_MAJOR: ${{ steps.get.outputs.major }}
+          VER_MAJOR_MINOR: ${{ steps.get.outputs.major_minor }}
+          VER_MAJOR_MINOR_PATCH: ${{ steps.get.outputs.major_minor_patch }}
+
+  verify:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      statuses: write
+      issues: write
+      pull-requests: write
+    needs:
+      - version
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          {
+            echo "## Verify Release Initialization"
+            echo ""
+            echo "**ACTOR**: \`$ACTOR\`"
+            echo "**BRANCH**: \`$BRANCH\`"
+            echo "**OWNER**: \`$REPO_OWNER\`"
+            echo "**REPO_NAME**: \`$REPO_NAME\`"
+            echo "**ACT**: \`$ACT\`"
+            echo ""
+            echo "---"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ ! -z "$ACT" ]; then
+            {
+              echo "❌ **ACT** is set to $ACT"
+              echo "❌ Release Will **NOT** Proceed"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          else
+            echo "✅ **ACT** Passes Check" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$REPO_NAME" != "fuku" ]; then
+            {
+              echo "❌ **REPO_NAME** is not fuku"
+              echo "❌ Release Will **NOT** Proceed"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          else
+            echo "✅ **REPO_NAME** Passes Check" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            # a dry run publishes nothing, so it may run from any branch and by any actor with access
+            echo "ℹ️ **DRY RUN**: ACTOR and BRANCH checks skipped. Nothing will be published." >> "$GITHUB_STEP_SUMMARY"
+          else
+            # release should only proceed if ACTOR is REPOSITORY Owner
+            if [ "$ACTOR" != "$REPO_OWNER" ]; then
+              {
+                echo "❌ **ACTOR** is not the repository owner"
+                echo "❌ Release Will **NOT** Proceed"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            else
+              echo "✅ **ACTOR** Passes Check" >> "$GITHUB_STEP_SUMMARY"
+            fi
+
+            # release should only proceed if BRANCH is main
+            if [ "$BRANCH" != "refs/heads/main" ]; then
+              {
+                echo "❌ **BRANCH** is not main"
+                echo "❌ Release Will **NOT** Proceed"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            else
+              echo "✅ **BRANCH** Passes Check" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+          # verify the root and workspace package versions
+          PACKAGE_VERSION_JSON=$(jq -r '.version' package.json)
+          APP_VERSION_JSON=$(jq -r '.version' app/package.json)
+          API_VERSION_JSON=$(jq -r '.version' api/package.json)
+          SHARED_VERSION_JSON=$(jq -r '.version' shared/package.json)
+          TESTS_VERSION_JSON=$(jq -r '.version' tests/package.json)
+
+          declare -A VERSIONS_JSON=(
+            ["package"]="$PACKAGE_VERSION_JSON"
+            ["app"]="$APP_VERSION_JSON"
+            ["api"]="$API_VERSION_JSON"
+            ["shared"]="$SHARED_VERSION_JSON"
+            ["tests"]="$TESTS_VERSION_JSON"
+          )
+
+          for key in "${!VERSIONS_JSON[@]}"; do
+            if [ "${VERSIONS_JSON[$key]}" != "$EXPECTED_VERSION" ]; then
+              {
+                echo "❌ **$key** version in $key/package.json is not \`$EXPECTED_VERSION\`"
+                echo "❌ Release Will **NOT** Proceed"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            else
+              echo "✅ **$key** version in $key/package.json Passes Check" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+          if [ -n "$FORCE_NEXT_VERSION" ]; then
+            {
+              echo "ℹ️ **FORCE_NEXT_VERSION** is set to $FORCE_NEXT_VERSION"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          echo "✅ All Initial Checks Passed" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+    env:
+      DRY_RUN: ${{ inputs.dry-run }}
+      ACTOR: ${{ github.actor }}
+      BRANCH: ${{ github.ref }}
+      REPO_OWNER: ${{ github.repository_owner }}
+      REPO_NAME: ${{ github.event.repository.name }}
+      EXPECTED_VERSION: ${{ needs.version.outputs.current_version }}
+      FORCE_NEXT_VERSION: ${{ inputs.force-next-version }}
+
+  lint:
+    runs-on: ubuntu-latest
+    environment: production
+    needs:
+      - verify
+    permissions:
+      contents: read
+      statuses: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  test:
+    runs-on: ubuntu-latest
+    environment: production
+    needs:
+      - verify
+    permissions:
+      contents: read
+      statuses: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+
+
+  packagejson-update:
+    runs-on: ubuntu-latest
+    needs:
+      - version
+      - verify
+      - test
+      - lint
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Setup Git
+        run: |
+          git config user.name "${GIT_USER_NAME}"
+          git config user.email "${GIT_USER_EMAIL}"
+          gh auth setup-git
+        env:
+          GIT_USER_NAME: ${{ env.GIT_USER_NAME }}
+          GIT_USER_EMAIL: ${{ env.GIT_USER_EMAIL }}
+
+      - name: Prepare package.json file
+        # A real release commits the workspace version bump before generating the changelog.
+        run: |
+          echo "::group::Prepare package.json"
+          # need to find all package.json files that we need to update that are managed by pnpm workspaces
+          # get the projects from pnpm-workspace.yaml and update the package.json files in those projects
+          # the values in pnpm-workspace.yaml can be globs, so we need to resolve those globs to find the package.json files
+          # we also need to update the version in the root package.json file
+
+          projects=$(yq eval '.packages[]' pnpm-workspace.yaml)
+          for project in $projects; do
+            # resolve the glob to find the package.json files
+            files=$(find . -path "./$project/package.json" -type f)
+            for file in $files; do
+              echo "Updating version in $file"
+              yq eval --inplace ".version = \"${VERSION}\"" "$file"
+              git add "$file"
+            done
+          done
+          yq eval --inplace ".version = \"${VERSION}\"" package.json
+          git add package.json
+
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "DRY RUN: not committing or pushing. Changes that would be pushed to main:"
+            git diff --cached --stat
+            {
+              echo "## DRY RUN: package.json version bump to ${VERSION}"
+              echo ""
+              echo '```'
+              git diff --cached --stat
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif git diff --cached --quiet; then
+            echo "No package.json changes to commit."
+          else
+            git commit -m "chore(release): update package.json version to ${VERSION}"
+            git push origin HEAD:main
+          fi
+          echo "::endgroup::"
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+          VERSION: ${{ needs.version.outputs.ver_major_minor_patch }}
+
+  changelog:
+    runs-on: ubuntu-latest
+    needs:
+      - version
+      - packagejson-update
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # must start from main so the package.json bump pushed by packagejson-update is included
+          # (the release action pushes its commit to main). A dry run uses the commit it started from.
+          ref: ${{ inputs.dry-run && github.sha || 'main' }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      # camalot/actions/version/release has no dry-run mode (it commits, tags and creates the
+      # release), so a dry run previews the release notes with git-cliff instead.
+      - name: Preview Release (dry run)
+        if: ${{ inputs.dry-run }}
+        run: |
+          notes="${RUNNER_TEMP}/release-notes-${TAG}.md"
+          npx --yes git-cliff --tag "${TAG}" --unreleased --strip header --output "${notes}"
+          {
+            echo "## DRY RUN: release ${TAG}"
+            echo ""
+            echo "No changelog commit, tags or GitHub release were created."
+            echo ""
+            echo "Tags that would be created: \`${TAG}\`, \`${TAG_MINOR}\`, \`${TAG_MAJOR}\`"
+            echo ""
+            echo "### Release notes"
+            echo ""
+            cat "${notes}"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag_major_minor_patch }}
+          TAG_MINOR: ${{ needs.version.outputs.tag_major_minor }}
+          TAG_MAJOR: ${{ needs.version.outputs.tag_major }}
+
+      - name: Generate Changelog
+        if: ${{ !inputs.dry-run }}
+        uses: camalot/actions/version/release@v1.9.1
+        with:
+          token: ${{ github.token }}
+          tag_major: ${{ needs.version.outputs.tag_major }}
+          tag_major_minor: ${{ needs.version.outputs.tag_major_minor }}
+          tag_major_minor_patch: ${{ needs.version.outputs.tag_major_minor_patch }}
+          changelog_file: CHANGELOG.md
+          prerelease: 'false'
+          git_user_name: ${{ env.GIT_USER_NAME }}
+          git_user_email: ${{ env.GIT_USER_EMAIL }}
+        env:
+          UPDATE_FILE_PACKAGE_JSON: 'no-update' # already updated in packagejson-update step
+
+  rollback:
+    # A real run pushes the package.json bump (packagejson-update) and then the changelog commit, tags and
+    # release (changelog). If either fails, restore main to the commit the release started from so the
+    # next attempt sees the expected version. Once changelog succeeds the image publish job runs
+    # and nothing is rolled back: those cannot be undone from here.
+    if: ${{ always() && !inputs.dry-run && (contains(fromJSON('["failure","cancelled"]'), needs.packagejson-update.result) || contains(fromJSON('["failure","cancelled"]'), needs.changelog.result)) }}
+    runs-on: ubuntu-latest
+    needs:
+      - version
+      - packagejson-update
+      - changelog
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Roll back release
+        uses: $/.github/actions/release/rollback
+        with:
+          base-sha: ${{ needs.version.outputs.base_sha }}
+          tag: ${{ needs.version.outputs.tag_major_minor_patch }}
+          git-user-name: ${{ env.GIT_USER_NAME }}
+          git-user-email: ${{ env.GIT_USER_EMAIL }}
+          github-token: ${{ github.token }}
+
+  docker-publish:
+    if: ${{ github.event.inputs.docker-publish == 'true' }}
+    runs-on: ubuntu-latest
+    needs:
+      - version
+      # only publish the image once the release (changelog, tags, GitHub release) has succeeded
+      - changelog
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # a real run builds the released tag, which includes the version bump and changelog commits;
+          # a dry run builds the commit it was started from
+          ref: ${{ inputs.dry-run && github.sha || needs.version.outputs.tag_major_minor_patch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Get checked-out revision
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Container metadata
+        id: metadata
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ needs.version.outputs.tag_major_minor_patch }}
+            type=raw,value=${{ needs.version.outputs.tag_major_minor }}
+            type=raw,value=${{ needs.version.outputs.tag_major }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.version.outputs.ver_major_minor_patch }}
+            org.opencontainers.image.revision=${{ steps.revision.outputs.sha }}
+
+      - name: Build and test image with provenance
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}
+          provenance: mode=max
+          sbom: false
+          outputs: type=oci,dest=${{ runner.temp }}/image-with-provenance.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Save image and provenance as an Actions artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: image-with-provenance-${{ steps.revision.outputs.sha }}
+          path: ${{ runner.temp }}/image-with-provenance.tar
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Log in to GHCR
+        if: ${{ !inputs.dry-run }}
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Publish cached image without registry attestations
+        if: ${{ !inputs.dry-run }}
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}
+          push: true
+          provenance: false
+          sbom: false
+          cache-from: type=gha

@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react()],
   server: {
+    host: process.env.VITE_DEV_HOST || undefined,
     port: 5173,
     // The API runs separately in dev; the app only ever talks to relative /api URLs.
     proxy: {

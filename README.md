@@ -25,6 +25,21 @@ task dev          # or: pnpm dev
 
 The app is on http://localhost:5173 and the API on http://localhost:3001 (Vite proxies `/api`).
 
+To build and run the production container, serving the app and API on the same origin:
+
+```sh
+task container:build
+task container:run
+```
+
+Open http://localhost:8080. The image runs tests during its build; `PORT`, `HOST` and
+`LOG_LEVEL` can be overridden at runtime.
+
+For containerized development with live frontend and API updates, run `task container:dev`
+(requires Docker Compose with Watch support). The Vite app is at http://localhost:5173
+and the API at http://localhost:3001. Source changes are synced into the container;
+dependency changes rebuild the image. Press Ctrl+C to stop.
+
 | Task                            | What it does                               |
 | ------------------------------- | ------------------------------------------ |
 | `task dev`                      | App and API together                       |

@@ -1,0 +1,51 @@
+services:
+  app:
+    build:
+      context: .
+      target: development
+    init: true
+    ports:
+      - '127.0.0.1:${FUKU_APP_PORT:-5173}:5173'
+      - '127.0.0.1:${FUKU_API_PORT:-3001}:3001'
+    develop:
+      watch:
+        - action: sync
+          path: ./app
+          target: /app/app
+          ignore:
+            - node_modules/
+            - dist/
+            - package.json
+        - action: sync
+          path: ./api
+          target: /app/api
+          ignore:
+            - node_modules/
+            - dist/
+            - package.json
+        - action: sync
+          path: ./shared
+          target: /app/shared
+          ignore:
+            - node_modules/
+            - dist/
+            - package.json
+        - action: sync
+          path: ./tsconfig.base.json
+          target: /app/tsconfig.base.json
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./app/package.json
+        - action: rebuild
+          path: ./api/package.json
+        - action: rebuild
+          path: ./shared/package.json
+        - action: rebuild
+          path: ./tests/package.json
+        - action: rebuild
+          path: ./pnpm-lock.yaml
+        - action: rebuild
+          path: ./pnpm-workspace.yaml
+        - action: rebuild
+          path: ./Dockerfile

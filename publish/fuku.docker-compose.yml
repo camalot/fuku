@@ -1,0 +1,19 @@
+---
+services:
+  fuku-website:
+    hostname: fuku-website
+    container_name: fuku-website
+
+    image: ghcr.io/camalot/fuku:latest
+    expose:
+      - '3000'
+    restart: unless-stopped
+
+    environment: {}
+
+    networks:
+      - proxy-tier
+
+networks:
+  proxy-tier:
+    external: true

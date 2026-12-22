@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+npm-debug.log
+dist
+**/dist
+.git
+.vscode
+.env
+.env.*
+.secrets
+.secrets.*
+.task

@@ -2,7 +2,7 @@ import { loadConfig } from './config';
 import { buildServer } from './server';
 
 const config = loadConfig();
-const app = await buildServer({ logger: { level: config.logLevel } });
+const app = await buildServer({ logger: { level: config.logLevel } }, config.staticDir);
 
 async function shutdown(signal: string): Promise<void> {
   app.log.info({ signal }, 'shutting down');

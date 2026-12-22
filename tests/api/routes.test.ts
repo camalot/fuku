@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildServer } from '../../api/src/server';
 
@@ -15,6 +18,41 @@ describe('GET /api/health', () => {
     const res = await app.inject('/api/health');
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ status: 'ok', service: 'fuku-api' });
+  });
+});
+
+describe('static frontend', () => {
+  let staticDir: string;
+  let staticApp: Awaited<ReturnType<typeof buildServer>>;
+
+  beforeAll(async () => {
+    staticDir = await mkdtemp(join(tmpdir(), 'fuku-static-'));
+    await writeFile(join(staticDir, 'index.html'), '<!doctype html><title>fuku</title>');
+    await writeFile(join(staticDir, 'app.js'), 'console.log("fuku");');
+    staticApp = await buildServer({}, staticDir);
+  });
+
+  afterAll(async () => {
+    await staticApp.close();
+    await rm(staticDir, { recursive: true, force: true });
+  });
+
+  it('serves the frontend and its assets alongside the API', async () => {
+    expect((await staticApp.inject('/')).body).toContain('<title>fuku</title>');
+    expect((await staticApp.inject('/app.js')).body).toContain('console.log');
+    expect((await staticApp.inject('/api/health')).json()).toMatchObject({ status: 'ok' });
+  });
+
+  it('returns 404 for missing assets and API routes', async () => {
+    expect((await staticApp.inject('/missing.js')).statusCode).toBe(404);
+    expect((await staticApp.inject('/api/missing')).statusCode).toBe(404);
+  });
+
+  it('rejects an invalid static directory', async () => {
+    await expect(buildServer({}, join(staticDir, 'missing'))).rejects.toThrow();
+    await expect(buildServer({}, join(staticDir, 'index.html'))).rejects.toThrow(
+      'Static frontend path is not a directory',
+    );
   });
 });
 

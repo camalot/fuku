@@ -2,6 +2,7 @@ export interface Config {
   host: string;
   port: number;
   logLevel: string;
+  staticDir: string | undefined;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -13,5 +14,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host: env.HOST ?? '127.0.0.1',
     port,
     logLevel: env.LOG_LEVEL ?? 'info',
+    staticDir: env.FUKU_STATIC_DIR,
   };
 }

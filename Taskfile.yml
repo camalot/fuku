@@ -1,6 +1,6 @@
 version: '3'
 
-# Local entry points. Each task wraps a pnpm script, so CI and local runs agree.
+# Local entry points for pnpm and container workflows.
 # Run `task` to list everything.
 
 tasks:
@@ -33,6 +33,21 @@ tasks:
     desc: Production build of the app and the API
     cmds:
       - pnpm build
+
+  container:build:
+    desc: Build the production container image
+    cmds:
+      - docker build -t fuku:local .
+
+  container:run:
+    desc: Run the production container at http://localhost:8080
+    cmds:
+      - docker run --rm -p 127.0.0.1:8080:8080 fuku:local
+
+  container:dev:
+    desc: Run the development container with live updates at http://localhost:5173
+    cmds:
+      - docker compose -f docker-compose.dev.yml up --build --watch
 
   lint:
     desc: ESLint
