@@ -475,6 +475,7 @@ jobs:
             type=raw,value=${{ needs.version.outputs.tag_major_minor_patch }}
             type=raw,value=${{ needs.version.outputs.tag_major_minor }}
             type=raw,value=${{ needs.version.outputs.tag_major }}
+            type=raw,value=latest
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.version.outputs.ver_major_minor_patch }}

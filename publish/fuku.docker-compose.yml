@@ -6,7 +6,7 @@ services:
 
     image: ghcr.io/camalot/fuku:latest
     expose:
-      - '3000'
+      - '8080'
     restart: unless-stopped
 
     environment: {}
