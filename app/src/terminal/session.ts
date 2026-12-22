@@ -56,6 +56,8 @@ export class TerminalSession {
   private inputValue = '';
   private historyIndex = -1;
   private draft = '';
+  private reverseSearchIndex = -1;
+  private reverseSearchQuery = '';
   private skipping = false;
   private booting = false;
   private atShellPrompt = false;
@@ -71,7 +73,7 @@ export class TerminalSession {
       vfs: deps.vfs,
       api: deps.api,
       display: deps.display,
-      createIo: (signal) => this.createIo(signal),
+      createIo: (signal, stdin, stdout) => this.createIo(signal, stdin, stdout),
       reboot: (io) => this.reboot(io),
     });
     this.snapshot = this.buildSnapshot();
@@ -144,6 +146,8 @@ export class TerminalSession {
   setInput(value: string): void {
     if (!this.active) return;
     this.historyIndex = -1;
+    this.reverseSearchIndex = -1;
+    this.reverseSearchQuery = '';
     this.setValue(value);
   }
 
@@ -156,6 +160,8 @@ export class TerminalSession {
     this.atShellPrompt = false;
     this.inputValue = '';
     this.historyIndex = -1;
+    this.reverseSearchIndex = -1;
+    this.reverseSearchQuery = '';
     this.emit();
     active.resolve(value);
   }
@@ -173,6 +179,8 @@ export class TerminalSession {
   historyUp(): void {
     const history = this.active?.options.history;
     if (!history?.length) return;
+    this.reverseSearchIndex = -1;
+    this.reverseSearchQuery = '';
     if (this.historyIndex === -1) {
       this.draft = this.inputValue;
       this.historyIndex = history.length - 1;
@@ -185,6 +193,8 @@ export class TerminalSession {
   historyDown(): void {
     const history = this.active?.options.history;
     if (!history || this.historyIndex === -1) return;
+    this.reverseSearchIndex = -1;
+    this.reverseSearchQuery = '';
     if (this.historyIndex < history.length - 1) {
       this.historyIndex++;
       this.setValue(history[this.historyIndex] ?? '');
@@ -194,28 +204,48 @@ export class TerminalSession {
     }
   }
 
-  tab(): void {
+  historySearch(): void {
+    const history = this.active?.options.history;
+    if (!history?.length) return;
+    if (this.reverseSearchIndex < 0) this.reverseSearchQuery = this.inputValue;
+    for (
+      let i = this.reverseSearchIndex < 0 ? history.length - 1 : this.reverseSearchIndex - 1;
+      i >= 0;
+      i--
+    ) {
+      if (history[i]?.includes(this.reverseSearchQuery)) {
+        this.reverseSearchIndex = i;
+        this.setValue(history[i] ?? '');
+        return;
+      }
+    }
+  }
+
+  tab(cursor = this.inputValue.length): number | null {
     const active = this.active;
-    if (!active?.options.complete) return;
-    const completion = active.options.complete(this.inputValue);
-    if (!completion || completion.candidates.length === 0) return;
+    if (!active?.options.complete) return null;
+    const completion = active.options.complete(this.inputValue, cursor);
+    if (!completion || completion.candidates.length === 0) return null;
 
     const { start, candidates } = completion;
+    const end = completion.end ?? this.inputValue.length;
     const head = this.inputValue.slice(0, start);
-    const typed = this.inputValue.slice(start);
+    const typed = this.inputValue.slice(start, end);
 
     if (candidates.length === 1) {
       const only = candidates[0] as string;
-      this.setValue(head + only + (only.endsWith('/') ? '' : ' '));
-      return;
+      const completed = only.endsWith('/') ? only : `${only} `;
+      this.setValue(head + completed + this.inputValue.slice(end));
+      return head.length + completed.length;
     }
     const common = commonPrefix(candidates);
     if (common.length > typed.length) {
-      this.setValue(head + common);
-      return;
+      this.setValue(head + common + this.inputValue.slice(end));
+      return head.length + common.length;
     }
     this.append(`${active.prompt}${this.inputValue}\n${candidates.join('  ')}\n`, 'normal');
     this.emit();
+    return null;
   }
 
   /** Ctrl+C: abort the foreground command, or cancel the line being typed. */
@@ -240,15 +270,26 @@ export class TerminalSession {
 
   // ---- output / io ----
 
-  private createIo(signal?: AbortSignal): Io {
+  private createIo(
+    signal?: AbortSignal,
+    stdin: AsyncIterable<string> = emptyInput(),
+    stdout?: (text: string, tone?: Tone) => void,
+  ): Io {
     return {
+      stdin,
       write: (text, tone = 'normal') => {
-        this.append(text, tone);
-        this.emit();
+        if (stdout) stdout(text, tone);
+        else {
+          this.append(text, tone);
+          this.emit();
+        }
       },
       writeln: (text = '', tone = 'normal') => {
-        this.append(`${text}\n`, tone);
-        this.emit();
+        if (stdout) stdout(`${text}\n`, tone);
+        else {
+          this.append(`${text}\n`, tone);
+          this.emit();
+        }
       },
       error: (text) => {
         this.append(`${text}\n`, 'error');
@@ -257,6 +298,7 @@ export class TerminalSession {
       clear: () => this.clearScreen(),
       readLine: (options = {}) => this.readLine(options, signal),
       sleep: (ms) => this.sleep(ms, signal),
+      playTone: (frequency, durationMs) => this.playTone(frequency, durationMs, signal),
     };
   }
 
@@ -325,6 +367,56 @@ export class TerminalSession {
     });
   }
 
+  private async playTone(
+    frequency: number,
+    durationMs: number,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (signal?.aborted) throw new AbortError();
+    if (typeof window === 'undefined' || typeof window.AudioContext === 'undefined') return;
+
+    const context = new window.AudioContext();
+    try {
+      await context.resume();
+    } catch (err) {
+      await context.close();
+      throw err;
+    }
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const start = context.currentTime;
+    const end = start + durationMs / 1000;
+    oscillator.frequency.value = frequency;
+    oscillator.type = 'sine';
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, end);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const cleanup = (): void => signal?.removeEventListener('abort', onAbort);
+      const finish = (error?: AbortError): void => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        void context.close().then(() => {
+          if (error) reject(error);
+          else resolve();
+        }, reject);
+      };
+      const onAbort = (): void => {
+        oscillator.stop();
+        finish(new AbortError());
+      };
+      oscillator.addEventListener('ended', () => finish(), { once: true });
+      signal?.addEventListener('abort', onAbort, { once: true });
+      oscillator.start(start);
+      oscillator.stop(end);
+    });
+  }
+
   // ---- internals ----
 
   private newLine(tone: Tone): Line {
@@ -374,6 +466,8 @@ export class TerminalSession {
     for (const listener of this.listeners) listener();
   }
 }
+
+async function* emptyInput(): AsyncIterable<string> {}
 
 function commonPrefix(strings: readonly string[]): string {
   let prefix = strings[0] ?? '';

@@ -9,6 +9,7 @@ export type Tone = 'normal' | 'dim' | 'bright' | 'error';
 /** Tab-completion result: `candidates` replace `line.slice(start)`. */
 export interface Completion {
   start: number;
+  end?: number;
   candidates: string[];
 }
 
@@ -20,7 +21,7 @@ export interface ReadLineOptions {
   mask?: boolean;
   /** Provide to enable up/down history navigation. Marks this read as the shell prompt. */
   history?: readonly string[];
-  complete?: (line: string) => Completion | null;
+  complete?: (line: string, cursor?: number) => Completion | null;
 }
 
 /**
@@ -28,12 +29,15 @@ export interface ReadLineOptions {
  * `readLine` and `sleep` reject with an AbortError when the user presses Ctrl+C.
  */
 export interface Io {
+  /** Text supplied by a pipe or input redirect. */
+  stdin: AsyncIterable<string>;
   write(text: string, tone?: Tone): void;
   writeln(text?: string, tone?: Tone): void;
   error(text: string): void;
   clear(): void;
   readLine(options?: ReadLineOptions): Promise<string>;
   sleep(ms: number): Promise<void>;
+  playTone(frequency: number, durationMs: number): Promise<void>;
 }
 
 /** The slice of the shell that commands may read and mutate (cwd, env). */
@@ -42,6 +46,7 @@ export interface ShellHandle {
   readonly hostname: string;
   cwd: string;
   readonly env: Record<string, string>;
+  readonly aliases: Record<string, string>;
   readonly history: readonly string[];
   readonly vfs: Vfs;
   /** Resolve a path relative to the current directory. */
@@ -57,6 +62,7 @@ export interface ShellHandle {
     signal: AbortSignal,
     loginShell?: boolean,
   ): Promise<number>;
+  executeScript(script: string, signal: AbortSignal): Promise<number>;
   reboot(io: Io): Promise<void>;
 }
 

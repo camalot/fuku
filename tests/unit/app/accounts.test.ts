@@ -37,6 +37,27 @@ describe('simulated accounts', () => {
     expect(t.screen().slice(-3)).toContain('alice');
   });
 
+  it('switches to a newly created per-user home after successful login', async () => {
+    const t = await createTestTerminal();
+    await login(t, 'alice');
+    expect(t.session.shell.env.HOME).toBe('/home/alice');
+    expect(t.session.shell.cwd).toBe('/home/alice');
+    expect(t.session.shell.vfs.isDir('/home/alice')).toBe(true);
+    await t.run('pwd');
+    expect(t.screen().at(-1)).toBe('/home/alice');
+    await t.run('cd ~');
+    expect(t.session.shell.cwd).toBe('/home/alice');
+  });
+
+  it('rejects usernames that cannot be used as a safe home directory name', async () => {
+    const t = await createTestTerminal();
+    await t.send('login');
+    await t.send('../root');
+    expect(t.session.getSnapshot().input?.prompt).toBe('login: ');
+    expect(t.session.shell.user).toBe('guest');
+    expect(t.session.shell.env.HOME).toBe('/home/guest');
+  });
+
   it.each([
     '123456789aA!',
     'UPPERCASE1234!',

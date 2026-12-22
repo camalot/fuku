@@ -8,10 +8,12 @@ Let a visitor have an identity (a login, a home directory that keeps its files, 
 
 ## What exists today
 
-- Each terminal starts as `guest` with `/home/guest`. `login` and `logout` prompt for a
-  username and a password over 12 characters with uppercase, lowercase, a number, and
-  a non-whitespace special character. Any password meeting that rule is accepted; it
-  is not stored or verified against an account. Identities share the guest home.
+- Each terminal starts as `guest` with `/home/guest`. After a successful login, the
+  shell switches to `/home/<user>` and creates that directory in the in-memory VFS if
+  needed. `login` and `logout` prompt for a username and a password over 12 characters
+  with uppercase, lowercase, a number, and a non-whitespace special character. Any
+  password meeting that rule is accepted; it is not stored or verified against an
+  account. Usernames are limited to safe path components.
 - `su` and `sudo` simulate root access after login. `su [-l | -] [-c command] [root]`
   and `sudo [-u root] [--] command [args...]` support root only; other options and
   users are not implemented. `exit` leaves the root shell. `reboot` requires root,

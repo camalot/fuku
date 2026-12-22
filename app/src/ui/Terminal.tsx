@@ -58,6 +58,9 @@ export function Terminal({ session }: { session: TerminalSession }) {
       } else if (key === 'u') {
         e.preventDefault();
         session.setInput('');
+      } else if (key === 'r') {
+        e.preventDefault();
+        session.historySearch();
       }
       return;
     }
@@ -76,7 +79,17 @@ export function Terminal({ session }: { session: TerminalSession }) {
         break;
       case 'Tab':
         e.preventDefault();
-        session.tab();
+        {
+          const position = session.tab(
+            e.currentTarget.selectionStart ?? e.currentTarget.value.length,
+          );
+          if (position !== null) {
+            requestAnimationFrame(() => {
+              inputRef.current?.setSelectionRange(position, position);
+              setCaret(position);
+            });
+          }
+        }
         break;
     }
   };

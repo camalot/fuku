@@ -20,6 +20,18 @@ describe('TerminalSession input handling', () => {
     expect(session.getSnapshot().inputValue).toBe('draft');
   });
 
+  it('searches command history backwards with Ctrl+R', async () => {
+    const t = await createTestTerminal();
+    await t.run('echo apple');
+    await t.run('echo banana');
+    await t.run('echo apricot');
+    t.session.setInput('ap');
+    t.session.historySearch();
+    expect(t.session.getSnapshot().inputValue).toBe('echo apricot');
+    t.session.historySearch();
+    expect(t.session.getSnapshot().inputValue).toBe('echo apple');
+  });
+
   it('completes on tab: single match, common prefix, and ambiguous listing', async () => {
     const t = await createTestTerminal();
     const { session } = t;
@@ -37,6 +49,15 @@ describe('TerminalSession input handling', () => {
     session.setInput('ls /home/guest/R');
     session.tab();
     expect(session.getSnapshot().inputValue).toBe('ls /home/guest/README.txt ');
+  });
+
+  it('completes the word under the cursor', async () => {
+    const t = await createTestTerminal();
+    const line = 'cat /etc/motd';
+    t.session.setInput(line);
+    const cursor = line.indexOf('motd') + 2;
+    expect(t.session.tab(cursor)).toBe(line.length + 1);
+    expect(t.session.getSnapshot().inputValue).toBe('cat /etc/motd ');
   });
 
   it('Ctrl+C at the prompt discards the line', async () => {

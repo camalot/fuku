@@ -4,11 +4,14 @@ import { exit, login, logout, reboot, su, sudo } from './accounts';
 import { basic } from './basic';
 import { chat } from './chat';
 import { clear, date, echo, history, uname, which, whoami } from './core';
+import { alias, env, exportCommand, sh, source, unset } from './environment';
 import { crt, font, theme } from './display';
 import { cat, cd, ls, pwd } from './filesystem';
-import { help } from './help';
+import { help, man } from './help';
 import { neofetch } from './neofetch';
 import { motd, status, telnet, telnetWrappers } from './network';
+import { grep, head, sort, tail, wc } from './streams';
+import { cookie, joshua, matrix, neo, otv } from './fun';
 
 /**
  * Every command shipped with the site. To add one: write it in this folder
@@ -17,8 +20,15 @@ import { motd, status, telnet, telnetWrappers } from './network';
 export const defaultCommands: readonly Command[] = [
   // shell
   help,
+  man,
   cd,
   history,
+  env,
+  exportCommand,
+  unset,
+  alias,
+  source,
+  sh,
   echo,
   clear,
   which,
@@ -28,6 +38,11 @@ export const defaultCommands: readonly Command[] = [
   // files
   ls,
   cat,
+  grep,
+  head,
+  tail,
+  wc,
+  sort,
   pwd,
   // system
   whoami,
@@ -44,6 +59,11 @@ export const defaultCommands: readonly Command[] = [
   ...telnetWrappers,
   chat,
   basic,
+  matrix,
+  neo,
+  joshua,
+  otv,
+  cookie,
   // display
   theme,
   font,

@@ -31,7 +31,7 @@ describe('filesystem commands', () => {
   it('installs an executable for every command that declares a path', async () => {
     const t = await createTestTerminal();
     await t.run('ls /bin');
-    expect(t.text()).toMatch(/cat\s+date\s+echo\s+ls\s+pwd/);
+    expect(t.text()).toMatch(/cat.*date.*echo.*ls.*pwd/);
     await t.run('ls /usr/games');
     expect(t.text()).toContain('telehack');
     await t.run('which ls');
@@ -66,6 +66,20 @@ describe('filesystem commands', () => {
     await t.run('cat /bin/ls');
     expect(t.text()).toContain('#!fuku-exec ls');
   });
+
+  it('stream commands consume pipes and files', async () => {
+    const t = await createTestTerminal();
+    await t.run('cat /etc/os-release | grep VERSION');
+    expect(t.screen().at(-1)).toMatch(/^VERSION=/);
+    await t.run('head -n 1 /etc/os-release');
+    expect(t.screen().at(-1)).toMatch(/^NAME=/);
+    await t.run('tail -n1 /etc/os-release');
+    expect(t.screen().at(-1)).toContain('HOME_URL=');
+    await t.run('cat /etc/os-release | sort');
+    expect(t.screen().at(-4)).toContain('HOME_URL=');
+    await t.run('wc -l /etc/os-release');
+    expect(t.screen().at(-1)).toContain('4');
+  });
 });
 
 describe('core commands', () => {
@@ -78,6 +92,10 @@ describe('core commands', () => {
     expect(t.text()).toContain('path:  /bin/ls');
     await t.run('help nope');
     expect(t.text()).toContain('help: no such command: nope');
+    await t.run('man ls');
+    expect(t.text()).toContain('ls - List directory contents');
+    await t.run('ls --help');
+    expect(t.text()).toContain('usage: ls [-la] [path...]');
   });
 
   it('echo -n, whoami, uname, history', async () => {

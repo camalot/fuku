@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ParseError, tokenize } from '../../../app/src/terminal/parse';
+import { ParseError, parse, tokenize } from '../../../app/src/terminal/parse';
 
 describe('tokenize', () => {
   it('splits on whitespace', () => {
@@ -36,5 +36,62 @@ describe('tokenize', () => {
 
   it('rejects unterminated quotes', () => {
     expect(() => tokenize('echo "oops')).toThrow(ParseError);
+  });
+
+  it('parses command lists, conditionals, pipelines and redirects', () => {
+    expect(parse('echo a | cat < input && echo b; echo c')).toMatchObject({
+      kind: 'sequence',
+      chains: [
+        {
+          pipelines: [
+            {
+              kind: 'pipeline',
+              commands: [
+                { kind: 'command', argv: ['echo', 'a'], globPositions: [], redirects: [] },
+                {
+                  kind: 'command',
+                  argv: ['cat'],
+                  globPositions: [],
+                  redirects: [{ type: 'input', target: 'input' }],
+                },
+              ],
+            },
+            {
+              kind: 'pipeline',
+              commands: [
+                { kind: 'command', argv: ['echo', 'b'], globPositions: [], redirects: [] },
+              ],
+            },
+          ],
+          operators: ['&&'],
+        },
+        {
+          pipelines: [
+            {
+              kind: 'pipeline',
+              commands: [
+                { kind: 'command', argv: ['echo', 'c'], globPositions: [], redirects: [] },
+              ],
+            },
+          ],
+          operators: [],
+        },
+      ],
+    });
+  });
+
+  it('keeps quoted operators literal and marks only unquoted globs', () => {
+    const ast = parse(`echo "*.txt" *.txt '$HOME'`);
+    expect(ast.chains[0]?.pipelines[0]?.commands[0]).toMatchObject({
+      argv: ['echo', '*.txt', '*.txt', '$HOME'],
+      globPositions: [2],
+    });
+    expect(tokenize('echo a|b')).toEqual(['echo', 'a|b']);
+  });
+
+  it('rejects malformed command operators and redirects', () => {
+    for (const line of ['| echo', 'echo |', 'echo &&', 'echo >', '&& echo', 'echo ; | cat']) {
+      expect(() => parse(line), line).toThrow(ParseError);
+    }
   });
 });

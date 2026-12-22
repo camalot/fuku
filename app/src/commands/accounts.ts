@@ -1,6 +1,9 @@
 import { SITE } from '@fuku/shared';
 import type { Command, Io, ShellHandle } from '../terminal/types';
 
+const USERNAME_RE = /^[A-Za-z0-9._-]+$/;
+const USERNAME_RESERVED = ['root', SITE.defaultUser];
+
 function validPassword(password: string): boolean {
   return (
     [...password].length > 12 &&
@@ -15,7 +18,8 @@ async function password(io: Io, prompt: string): Promise<boolean> {
   const value = await io.readLine({ prompt, secret: true, mask: true });
   if (validPassword(value)) return true;
   io.error(
-    'Authentication failed: password must be over 12 characters and include uppercase, lowercase, a number, and a special character.',
+    'Access denied.',
+    // Password must be over 12 characters and include uppercase, lowercase, a number, and a special character. we dont display this info. it is up to the user to figure it out.
   );
   return false;
 }
@@ -27,12 +31,22 @@ async function loginPrompt(io: Io, shell: ShellHandle): Promise<void> {
       io.error('login: username cannot be empty');
       continue;
     }
+    if (!USERNAME_RE.test(user) || user === '.' || user === '..' || user === '__proto__') {
+      io.error('login: user not found');
+      continue;
+    }
+    if (USERNAME_RESERVED.includes(user)) {
+      io.error('Access denied.');
+      // io.error(`login: '${user}' is a reserved username`);
+      continue;
+    }
     if (await password(io, 'Password: ')) {
       shell.login(user);
       return;
     }
   }
 }
+
 
 export const login: Command = {
   name: 'login',
@@ -44,6 +58,7 @@ export const login: Command = {
       io.error('login: usage: login');
       return 2;
     }
+    io.clear();
     await loginPrompt(io, shell);
   },
 };
@@ -58,6 +73,7 @@ export const logout: Command = {
       io.error('logout: usage: logout');
       return 2;
     }
+    io.clear();
     shell.login(SITE.defaultUser);
     await loginPrompt(io, shell);
   },

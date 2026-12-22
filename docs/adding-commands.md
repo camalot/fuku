@@ -28,15 +28,15 @@ Add it to `defaultCommands` in `app/src/commands/index.ts`. It then shows up in 
 
 ## What `run` receives (`CommandContext`)
 
-| Field      | Use                                                                      |
-| ---------- | ------------------------------------------------------------------------ |
-| `args`     | Arguments after the command name (already unquoted, `$VAR`/`~` expanded) |
-| `io`       | `write`, `writeln`, `error`, `clear`, `readLine`, `sleep`                |
-| `shell`    | `cwd`, `env`, `history`, `vfs`, `resolve(path)`, `locate(name)`          |
-| `api`      | The typed API client                                                     |
-| `display`  | Read/update theme, font, CRT                                             |
-| `registry` | All registered commands                                                  |
-| `signal`   | Aborted on Ctrl+C. `io.readLine` and `io.sleep` already honour it        |
+| Field      | Use                                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| `args`     | Arguments after the command name (already unquoted, `$VAR`/`~` expanded)                        |
+| `io`       | `stdin` (async iterable), `write`, `writeln`, `error`, `clear`, `readLine`, `sleep`, `playTone` |
+| `shell`    | `cwd`, `env`, `history`, `vfs`, `resolve(path)`, `locate(name)`                                 |
+| `api`      | The typed API client                                                                            |
+| `display`  | Read/update theme, font, CRT                                                                    |
+| `registry` | All registered commands                                                                         |
+| `signal`   | Aborted on Ctrl+C. `io.readLine`, `io.sleep`, and `io.playTone` honour it                       |
 
 Return a number for the exit code (default 0). Throwing is reported as `name: message` with exit code 1.
 
@@ -47,6 +47,8 @@ execution, including commands run through `sudo`. They default to false.
 
 - Errors go to `io.error`, with the `name: ` prefix, and return non-zero.
 - Interactive programs loop on `await io.readLine({ prompt })`. See `commands/chat.ts` and `commands/basic.ts`.
+- Stream commands consume piped or redirected input with `for await (const chunk of io.stdin)`.
+- Reusable text-driven scenes can use the helpers in `commands/scenes.ts`.
 - API calls: wrap in try/catch and use `reportApiError` from `commands/util.ts` so offline mode reads the same everywhere.
 - A new API route needs three things: the wire type in `shared/src/api.ts`, the route in `api/src/routes/`, and a method on `ApiClient` in `app/src/api/client.ts`.
 - Add a test. `tests/helpers/harness.ts` gives you a headless terminal; see `tests/unit/app/commands.test.ts`.

@@ -119,10 +119,10 @@ export const cat: Command = {
   usage: 'cat <file...>',
   category: 'files',
   install: '/bin',
-  run({ args, io, shell }) {
+  async run({ args, io, shell }) {
     if (args.length === 0) {
-      io.error('cat: missing file operand (stdin is not supported yet)');
-      return 1;
+      for await (const chunk of io.stdin) io.write(chunk);
+      return 0;
     }
     let status = 0;
     for (const arg of args) {
