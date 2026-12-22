@@ -64,5 +64,4 @@ describe('interactive fun commands', () => {
     await t.session.whenPrompt()
     expect(t.text()).toContain('YOU SOLVED IT. NICE WORK.')
   }, 10_000)
-
 })
