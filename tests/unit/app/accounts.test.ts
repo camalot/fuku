@@ -153,10 +153,18 @@ describe('simulated accounts', () => {
     expect(t.session.shell.isRoot).toBe(false)
   })
 
-  it('does not grant root just because a user logs in as root', async () => {
+  it('rejects root at the login prompt and allows another user to retry', async () => {
     const t = await createTestTerminal()
-    await login(t, 'root')
-    await t.run('reboot')
-    expect(t.text()).toContain('reboot: root privileges required')
+    await t.send('logout')
+    await t.send('root')
+    expect(t.text()).toContain('Access denied.')
+    expect(t.session.getSnapshot().input?.prompt).toBe('login: ')
+    expect(t.session.shell.user).toBe('guest')
+    expect(t.session.shell.isRoot).toBe(false)
+
+    await t.send('alice')
+    await t.send(goodPassword)
+    await t.session.whenPrompt()
+    expect(t.session.shell.user).toBe('alice')
   })
 })
