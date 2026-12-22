@@ -1,12 +1,12 @@
-import { Vfs } from '@fuku/shared';
-import type { ApiClient } from '../../app/src/api/client';
-import { createRegistry } from '../../app/src/commands';
-import { DisplayStore } from '../../app/src/settings/display';
-import { TerminalSession } from '../../app/src/terminal/session';
-import type { Command } from '../../app/src/terminal/types';
+import { Vfs } from '@fuku/shared'
+import type { ApiClient } from '../../app/src/api/client'
+import { createRegistry } from '../../app/src/commands'
+import { DisplayStore } from '../../app/src/settings/display'
+import { TerminalSession } from '../../app/src/terminal/session'
+import type { Command } from '../../app/src/terminal/types'
 
 export function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
-  const unreachable = () => Promise.reject(new Error('unexpected API call'));
+  const unreachable = () => Promise.reject(new Error('unexpected API call'))
   return {
     health: unreachable,
     motd: unreachable,
@@ -14,22 +14,20 @@ export function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
     telnetHosts: unreachable,
     telnetConnect: unreachable,
     ...overrides,
-  };
+  }
 }
 
 /** A headless terminal: real shell, registry and VFS; fake API; no boot animation. */
-export async function createTestTerminal(
-  options: { api?: Partial<ApiClient>; commands?: Command[] } = {},
-) {
-  const display = new DisplayStore();
+export async function createTestTerminal(options: { api?: Partial<ApiClient>; commands?: Command[] } = {}) {
+  const display = new DisplayStore()
   const session = new TerminalSession({
     registry: createRegistry(options.commands),
     api: fakeApi(options.api),
     display,
     vfs: new Vfs(),
-  });
-  void session.start({ boot: false });
-  await session.whenPrompt();
+  })
+  void session.start({ boot: false })
+  await session.whenPrompt()
 
   return {
     session,
@@ -39,18 +37,18 @@ export async function createTestTerminal(
      * interactive program; it yields so the program can reach its next readLine.
      */
     send: async (line: string) => {
-      session.setInput(line);
-      session.submit();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      session.setInput(line)
+      session.submit()
+      await new Promise(resolve => setTimeout(resolve, 0))
     },
     /** Type a line, press Enter, wait for the prompt to return. */
     run: (line: string) => session.exec(line),
     /** All text currently on screen, one string per line. */
-    screen: () => session.getSnapshot().lines.map((l) => l.text),
+    screen: () => session.getSnapshot().lines.map(l => l.text),
     text: () =>
       session
         .getSnapshot()
-        .lines.map((l) => l.text)
+        .lines.map(l => l.text)
         .join('\n'),
-  };
+  }
 }

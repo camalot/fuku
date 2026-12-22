@@ -1,17 +1,17 @@
-import { CommandRegistry } from '../terminal/registry';
-import type { Command } from '../terminal/types';
-import { exit, login, logout, reboot, su, sudo } from './accounts';
-import { basic } from './basic';
-import { chat } from './chat';
-import { clear, date, echo, history, uname, which, whoami } from './core';
-import { alias, env, exportCommand, sh, source, unset } from './environment';
-import { crt, font, theme } from './display';
-import { cat, cd, ls, pwd } from './filesystem';
-import { help, man } from './help';
-import { neofetch } from './neofetch';
-import { motd, status, telnet, telnetWrappers } from './network';
-import { grep, head, sort, tail, wc } from './streams';
-import { cookie, joshua, matrix, neo, otv } from './fun';
+import { CommandRegistry } from '../terminal/registry'
+import type { Command } from '../terminal/types'
+import { exit, login, logout, reboot, su, sudo } from './accounts'
+import { basic } from './basic'
+import { chat } from './chat'
+import { clear, date, echo, history, uname, which, whoami } from './core'
+import { alias, env, exportCommand, sh, source, unset } from './environment'
+import { crt, font, theme } from './display'
+import { cat, cd, ls, pwd } from './filesystem'
+import { help, man } from './help'
+import { neofetch } from './neofetch'
+import { motd, status, telnet, telnetWrappers } from './network'
+import { grep, head, sort, tail, wc } from './streams'
+import { cookie, joshua, matrix, neo, otv } from './fun'
 
 /**
  * Every command shipped with the site. To add one: write it in this folder
@@ -68,8 +68,8 @@ export const defaultCommands: readonly Command[] = [
   theme,
   font,
   crt,
-];
+]
 
 export function createRegistry(extra: readonly Command[] = []): CommandRegistry {
-  return new CommandRegistry().register(...defaultCommands, ...extra);
+  return new CommandRegistry().register(...defaultCommands, ...extra)
 }

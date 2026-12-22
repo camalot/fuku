@@ -15,9 +15,9 @@ The terminal engine has no DOM, so almost all behaviour is tested without a brow
 ## Writing a command test
 
 ```ts
-const t = await createTestTerminal({ api: { motd: async () => ({ motd: 'hi' }) } });
-await t.run('motd'); // types the line, presses Enter, waits for the prompt
-expect(t.screen()).toContain('hi');
+const t = await createTestTerminal({ api: { motd: async () => ({ motd: 'hi' }) } })
+await t.run('motd') // types the line, presses Enter, waits for the prompt
+expect(t.screen()).toContain('hi')
 ```
 
 - `t.screen()` is the output lines. The live prompt is not one of them (it is the input row), so the last output line is `screen().at(-1)`.

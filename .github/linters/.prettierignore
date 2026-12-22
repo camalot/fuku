@@ -1,0 +1,9 @@
+jest.config.js
+.github/linters/
+
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+
+submodules

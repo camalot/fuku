@@ -5,16 +5,16 @@
  * explicit: the bridge must never connect to arbitrary user-supplied hosts.
  * See docs/deferred/telnet-bridge.md.
  */
-export type RemoteHostKind = 'telnet' | 'bbs' | 'mud';
+export type RemoteHostKind = 'telnet' | 'bbs' | 'mud'
 
 export interface RemoteHost {
   /** Short id, also used as the wrapper command name (e.g. `telehack`). */
-  id: string;
-  name: string;
-  host: string;
-  port: number;
-  kind: RemoteHostKind;
-  description: string;
+  id: string
+  name: string
+  host: string
+  port: number
+  kind: RemoteHostKind
+  description: string
 }
 
 export const REMOTE_HOSTS: readonly RemoteHost[] = [
@@ -43,15 +43,15 @@ export const REMOTE_HOSTS: readonly RemoteHost[] = [
     kind: 'mud',
     description: 'A long-running text-based multiplayer fantasy game (MUD)',
   },
-];
+]
 
 /** Find a host by id or hostname (case-insensitive). */
 export function findRemoteHost(query: string): RemoteHost | undefined {
-  const q = query.toLowerCase();
-  return REMOTE_HOSTS.find((h) => h.id === q || h.host === q);
+  const q = query.toLowerCase()
+  return REMOTE_HOSTS.find(h => h.id === q || h.host === q)
 }
 
 export function isAllowedRemote(host: string, port: number): boolean {
-  const h = host.toLowerCase();
-  return REMOTE_HOSTS.some((r) => r.host === h && r.port === port);
+  const h = host.toLowerCase()
+  return REMOTE_HOSTS.some(r => r.host === h && r.port === port)
 }

@@ -1,8 +1,8 @@
-import { SITE } from '../meta';
-import { type VfsDir, type VfsNode } from './vfs';
+import { SITE } from '../meta'
+import { type VfsDir, type VfsNode } from './vfs'
 
-const dir = (children: Record<string, VfsNode> = {}): VfsDir => ({ type: 'dir', children });
-const file = (content: string): VfsNode => ({ type: 'file', content });
+const dir = (children: Record<string, VfsNode> = {}): VfsDir => ({ type: 'dir', children })
+const file = (content: string): VfsNode => ({ type: 'file', content })
 
 const MOTD = `
  ███████╗██╗   ██╗██╗  ██╗██╗   ██╗
@@ -19,7 +19,7 @@ const MOTD = `
    telnet    reach other corners of the old internet
    theme     change the phosphor color
 
-`;
+`
 
 const README = `Welcome, guest.
 
@@ -32,7 +32,7 @@ Everything here is a command. Start with:
   telnet
 
 Some of it is real, some of it is a stub (see docs/deferred in the repo).
-`;
+`
 
 /**
  * The filesystem image shipped with the site. The API serves it at /api/fs/tree,
@@ -53,9 +53,7 @@ export function createDefaultTree(): VfsDir {
     etc: dir({
       motd: file(MOTD),
       hostname: file(`${SITE.hostname}\n`),
-      'os-release': file(
-        `NAME="FUKU/OS"\nVERSION="${SITE.version}"\nID=fuku\nHOME_URL="https://fuku.io"\n`,
-      ),
+      'os-release': file(`NAME="FUKU/OS"\nVERSION="${SITE.version}"\nID=fuku\nHOME_URL="https://fuku.io"\n`),
     }),
     home: dir({
       guest: dir({
@@ -67,5 +65,5 @@ export function createDefaultTree(): VfsDir {
     var: dir({ log: dir() }),
     tmp: dir(),
     opt: dir(),
-  });
+  })
 }

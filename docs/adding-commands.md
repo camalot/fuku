@@ -6,7 +6,7 @@ Commands live in `app/src/commands/`. A command is an object; adding one takes t
 
 ```ts
 // app/src/commands/greet.ts
-import type { Command } from '../terminal/types';
+import type { Command } from '../terminal/types'
 
 export const greet: Command = {
   name: 'greet',
@@ -17,9 +17,9 @@ export const greet: Command = {
   requiresLogin: true, // optional: reject guest
   become: true, // optional: require root
   run({ args, io, shell }) {
-    io.writeln(`Hello, ${args[0] ?? shell.user}!`);
+    io.writeln(`Hello, ${args[0] ?? shell.user}!`)
   },
-};
+}
 ```
 
 ## 2. Register it

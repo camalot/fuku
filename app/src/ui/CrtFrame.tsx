@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode } from 'react'
 
 /** The monitor: bezel, curved glass and the CRT overlays. Effects live in styles/crt.css. */
 export function CrtFrame({ children }: { children: ReactNode }) {
@@ -19,5 +19,5 @@ export function CrtFrame({ children }: { children: ReactNode }) {
         </div>
       </div>
     </div>
-  );
+  )
 }

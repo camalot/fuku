@@ -1,6 +1,6 @@
-import type { Command } from '../terminal/types';
+import type { Command } from '../terminal/types'
 
-const PRINT_RE = /^(?:PRINT|\?)\s+"(.*)"\s*$/i;
+const PRINT_RE = /^(?:PRINT|\?)\s+"(.*)"\s*$/i
 
 /**
  * STUB BASIC interpreter: immediate-mode `PRINT "text"` only.
@@ -13,17 +13,17 @@ export const basic: Command = {
   category: 'games',
   install: '/usr/bin',
   async run({ io }) {
-    io.writeln('FUKU BASIC V0.0 (STUB)', 'bright');
-    io.writeln('64K RAM SYSTEM  38911 BASIC BYTES FREE');
-    io.writeln('TYPE BYE TO LEAVE.', 'dim');
+    io.writeln('FUKU BASIC V0.0 (STUB)', 'bright')
+    io.writeln('64K RAM SYSTEM  38911 BASIC BYTES FREE')
+    io.writeln('TYPE BYE TO LEAVE.', 'dim')
     for (;;) {
-      io.writeln('READY.');
-      const line = (await io.readLine()).trim();
-      if (!line) continue;
-      if (/^bye$/i.test(line)) return 0;
-      const match = PRINT_RE.exec(line);
-      if (match) io.writeln(match[1] ?? '');
-      else io.error('?SYNTAX ERROR');
+      io.writeln('READY.')
+      const line = (await io.readLine()).trim()
+      if (!line) continue
+      if (/^bye$/i.test(line)) return 0
+      const match = PRINT_RE.exec(line)
+      if (match) io.writeln(match[1] ?? '')
+      else io.error('?SYNTAX ERROR')
     }
   },
-};
+}

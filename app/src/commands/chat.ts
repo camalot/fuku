@@ -1,4 +1,4 @@
-import type { Command } from '../terminal/types';
+import type { Command } from '../terminal/types'
 
 /**
  * STUB chat client. It runs as an interactive program (a readLine loop) to show the
@@ -11,12 +11,12 @@ export const chat: Command = {
   category: 'network',
   install: '/usr/local/bin',
   async run({ io, shell }) {
-    io.writeln('FUKU CHAT (stub) - you are alone here; messages only echo locally.', 'dim');
-    io.writeln('Live multi-user chat: see docs/deferred/chat.md. Type /quit to leave.', 'dim');
+    io.writeln('FUKU CHAT (stub) - you are alone here; messages only echo locally.', 'dim')
+    io.writeln('Live multi-user chat: see docs/deferred/chat.md. Type /quit to leave.', 'dim')
     for (;;) {
-      const line = (await io.readLine({ prompt: '#lobby> ' })).trim();
-      if (line === '/quit') return 0;
-      if (line) io.writeln(`<${shell.user}> ${line}`);
+      const line = (await io.readLine({ prompt: '#lobby> ' })).trim()
+      if (line === '/quit') return 0
+      if (line) io.writeln(`<${shell.user}> ${line}`)
     }
   },
-};
+}

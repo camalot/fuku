@@ -4,13 +4,13 @@ import {
   type ApiErrorBody,
   type TelnetConnectRequest,
   type TelnetHostsResponse,
-} from '@fuku/shared';
-import type { FastifyPluginAsync } from 'fastify';
+} from '@fuku/shared'
+import type { FastifyPluginAsync } from 'fastify'
 
-export const telnetRoutes: FastifyPluginAsync = async (app) => {
+export const telnetRoutes: FastifyPluginAsync = async app => {
   app.get('/telnet/hosts', async (): Promise<TelnetHostsResponse> => ({
     hosts: [...REMOTE_HOSTS],
-  }));
+  }))
 
   /**
    * STUB. Will open a TCP connection to an allowlisted host and hand back a
@@ -32,18 +32,18 @@ export const telnetRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request, reply) => {
-      const { host, port } = request.body;
+      const { host, port } = request.body
       if (!isAllowedRemote(host, port)) {
         return reply.code(403).send({
           error: 'host_not_allowed',
           message: `${host}:${port} is not on the allowlist`,
-        });
+        })
       }
       return reply.code(501).send({
         error: 'not_implemented',
         message: 'The telnet bridge is not implemented yet',
         doc: 'docs/deferred/telnet-bridge.md',
-      });
+      })
     },
-  );
-};
+  )
+}

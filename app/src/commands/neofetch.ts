@@ -1,5 +1,5 @@
-import { SITE } from '@fuku/shared';
-import type { Command } from '../terminal/types';
+import { SITE } from '@fuku/shared'
+import type { Command } from '../terminal/types'
 
 const LOGO = [
   '███████╗██╗   ██╗██╗  ██╗██╗   ██╗',
@@ -8,7 +8,7 @@ const LOGO = [
   '██╔══╝  ██║   ██║██╔═██╗ ██║   ██║',
   '██║     ╚██████╔╝██║  ██╗╚██████╔╝',
   '╚═╝      ╚═════╝ ╚═╝  ╚═╝ ╚═════╝',
-];
+]
 
 export const neofetch: Command = {
   name: 'neofetch',
@@ -23,11 +23,11 @@ export const neofetch: Command = {
       'Shell:  fush',
       `Theme:  ${display.get().theme}`,
       `Font:   ${display.get().font}`,
-    ];
-    const width = Math.max(...LOGO.map((l) => l.length));
-    const rows = Math.max(LOGO.length, info.length);
+    ]
+    const width = Math.max(...LOGO.map(l => l.length))
+    const rows = Math.max(LOGO.length, info.length)
     for (let i = 0; i < rows; i++) {
-      io.writeln(`${(LOGO[i] ?? '').padEnd(width)}   ${info[i] ?? ''}`.trimEnd());
+      io.writeln(`${(LOGO[i] ?? '').padEnd(width)}   ${info[i] ?? ''}`.trimEnd())
     }
   },
-};
+}

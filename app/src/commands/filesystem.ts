@@ -1,6 +1,6 @@
-import { basename, joinPath, type VfsNode } from '@fuku/shared';
-import type { Command } from '../terminal/types';
-import { vfsMessage } from './util';
+import { basename, joinPath, type VfsNode } from '@fuku/shared'
+import type { Command } from '../terminal/types'
+import { vfsMessage } from './util'
 
 export const cd: Command = {
   name: 'cd',
@@ -9,30 +9,30 @@ export const cd: Command = {
   category: 'files',
   run({ args, io, shell }) {
     if (args.length > 1) {
-      io.error('cd: too many arguments');
-      return 1;
+      io.error('cd: too many arguments')
+      return 1
     }
-    let target = args[0] ?? shell.env.HOME ?? '/';
+    let target = args[0] ?? shell.env.HOME ?? '/'
     if (target === '-') {
-      target = shell.env.OLDPWD ?? shell.cwd;
-      io.writeln(target);
+      target = shell.env.OLDPWD ?? shell.cwd
+      io.writeln(target)
     }
-    const path = shell.resolve(target);
-    const node = shell.vfs.stat(path);
+    const path = shell.resolve(target)
+    const node = shell.vfs.stat(path)
     if (!node) {
-      io.error(`cd: ${target}: No such file or directory`);
-      return 1;
+      io.error(`cd: ${target}: No such file or directory`)
+      return 1
     }
     if (node.type !== 'dir') {
-      io.error(`cd: ${target}: Not a directory`);
-      return 1;
+      io.error(`cd: ${target}: Not a directory`)
+      return 1
     }
-    shell.env.OLDPWD = shell.cwd;
-    shell.cwd = path;
-    shell.env.PWD = path;
-    return 0;
+    shell.env.OLDPWD = shell.cwd
+    shell.cwd = path
+    shell.env.PWD = path
+    return 0
   },
-};
+}
 
 export const pwd: Command = {
   name: 'pwd',
@@ -40,18 +40,18 @@ export const pwd: Command = {
   category: 'files',
   install: '/bin',
   run({ io, shell }) {
-    io.writeln(shell.cwd);
+    io.writeln(shell.cwd)
   },
-};
+}
 
 const MODES: Record<VfsNode['type'], string> = {
   dir: 'drwxr-xr-x',
   file: '-rw-r--r--',
   exec: '-rwxr-xr-x',
-};
+}
 
 function sizeOf(node: VfsNode): number {
-  return node.type === 'file' ? node.content.length : 4096;
+  return node.type === 'file' ? node.content.length : 4096
 }
 
 export const ls: Command = {
@@ -61,57 +61,57 @@ export const ls: Command = {
   category: 'files',
   install: '/bin',
   run({ args, io, shell }) {
-    let long = false;
-    let all = false;
-    const paths: string[] = [];
+    let long = false
+    let all = false
+    const paths: string[] = []
     for (const arg of args) {
       if (arg.startsWith('-') && arg.length > 1) {
         for (const flag of arg.slice(1)) {
-          if (flag === 'l') long = true;
-          else if (flag === 'a') all = true;
+          if (flag === 'l') long = true
+          else if (flag === 'a') all = true
           else {
-            io.error(`ls: invalid option -- '${flag}'`);
-            return 2;
+            io.error(`ls: invalid option -- '${flag}'`)
+            return 2
           }
         }
       } else {
-        paths.push(arg);
+        paths.push(arg)
       }
     }
-    if (paths.length === 0) paths.push('.');
+    if (paths.length === 0) paths.push('.')
 
-    let status = 0;
+    let status = 0
     paths.forEach((p, index) => {
-      const abs = shell.resolve(p);
-      const node = shell.vfs.stat(abs);
+      const abs = shell.resolve(p)
+      const node = shell.vfs.stat(abs)
       if (!node) {
-        io.error(`ls: cannot access '${p}': No such file or directory`);
-        status = 2;
-        return;
+        io.error(`ls: cannot access '${p}': No such file or directory`)
+        status = 2
+        return
       }
       const entries =
         node.type === 'dir'
-          ? shell.vfs.list(abs).filter((e) => all || !e.name.startsWith('.'))
-          : [{ name: basename(abs), node }];
+          ? shell.vfs.list(abs).filter(e => all || !e.name.startsWith('.'))
+          : [{ name: basename(abs), node }]
       if (paths.length > 1) {
-        if (index > 0) io.writeln();
-        io.writeln(`${p}:`);
+        if (index > 0) io.writeln()
+        io.writeln(`${p}:`)
       }
       if (long) {
         for (const { name, node: child } of entries) {
-          const owner = joinPath(abs, name).startsWith('/home/guest') ? 'guest' : 'root';
-          const label = child.type === 'dir' ? `${name}/` : name;
+          const owner = joinPath(abs, name).startsWith('/home/guest') ? 'guest' : 'root'
+          const label = child.type === 'dir' ? `${name}/` : name
           io.writeln(
             `${MODES[child.type]} 1 ${owner.padEnd(5)} ${owner.padEnd(5)} ${String(sizeOf(child)).padStart(6)} ${label}`,
-          );
+          )
         }
       } else if (entries.length > 0) {
-        io.writeln(entries.map((e) => (e.node.type === 'dir' ? `${e.name}/` : e.name)).join('  '));
+        io.writeln(entries.map(e => (e.node.type === 'dir' ? `${e.name}/` : e.name)).join('  '))
       }
-    });
-    return status;
+    })
+    return status
   },
-};
+}
 
 export const cat: Command = {
   name: 'cat',
@@ -121,19 +121,19 @@ export const cat: Command = {
   install: '/bin',
   async run({ args, io, shell }) {
     if (args.length === 0) {
-      for await (const chunk of io.stdin) io.write(chunk);
-      return 0;
+      for await (const chunk of io.stdin) io.write(chunk)
+      return 0
     }
-    let status = 0;
+    let status = 0
     for (const arg of args) {
       try {
-        const content = shell.vfs.readFile(shell.resolve(arg));
-        io.write(content.endsWith('\n') ? content : `${content}\n`);
+        const content = shell.vfs.readFile(shell.resolve(arg))
+        io.write(content.endsWith('\n') ? content : `${content}\n`)
       } catch (err) {
-        io.error(`cat: ${arg}: ${vfsMessage(err)}`);
-        status = 1;
+        io.error(`cat: ${arg}: ${vfsMessage(err)}`)
+        status = 1
       }
     }
-    return status;
+    return status
   },
-};
+}

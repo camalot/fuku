@@ -4,4 +4,4 @@ export const SITE = {
   version: '0.1.0',
   defaultUser: 'guest',
   home: '/home/guest',
-} as const;
+} as const

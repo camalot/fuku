@@ -1,4 +1,4 @@
-import { defineConfig } from 'tsup';
+import { defineConfig } from 'tsup'
 
 export default defineConfig({
   entry: ['src/main.ts'],
@@ -9,4 +9,4 @@ export default defineConfig({
   sourcemap: true,
   // @fuku/shared is consumed as TypeScript source, so it must be bundled in.
   noExternal: ['@fuku/shared'],
-});
+})

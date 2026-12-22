@@ -1,62 +1,62 @@
-import { describe, expect, it } from 'vitest';
-import { createTestTerminal } from '../../helpers/harness';
+import { describe, expect, it } from 'vitest'
+import { createTestTerminal } from '../../helpers/harness'
 
-const goodPassword = 'StrongPass123!';
+const goodPassword = 'StrongPass123!'
 
 async function login(t: Awaited<ReturnType<typeof createTestTerminal>>, user = 'alice') {
-  await t.send('logout');
-  await t.send(user);
-  await t.send(goodPassword);
-  await t.session.whenPrompt();
+  await t.send('logout')
+  await t.send(user)
+  await t.send(goodPassword)
+  await t.session.whenPrompt()
 }
 
 describe('simulated accounts', () => {
   it('prompts on logout, masks input, validates the password and updates identity', async () => {
-    const t = await createTestTerminal();
-    await t.send('logout');
-    expect(t.session.getSnapshot().input?.prompt).toBe('login: ');
-    await t.send('alice');
+    const t = await createTestTerminal()
+    await t.send('logout')
+    expect(t.session.getSnapshot().input?.prompt).toBe('login: ')
+    await t.send('alice')
     expect(t.session.getSnapshot().input).toMatchObject({
       prompt: 'Password: ',
       secret: true,
       mask: true,
-    });
-    t.session.setInput('short');
-    t.session.submit();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(t.text()).not.toContain('short');
-    expect(t.text()).toContain('Authentication failed');
-    expect(t.session.getSnapshot().input?.prompt).toBe('login: ');
-    await t.send('alice');
-    await t.send(goodPassword);
-    await t.session.whenPrompt();
-    expect(t.text()).not.toContain(goodPassword);
-    expect(t.session.getSnapshot().input?.prompt).toBe('alice@fuku:~$ ');
-    await t.run('whoami');
-    await t.run('echo $USER');
-    expect(t.screen().slice(-3)).toContain('alice');
-  });
+    })
+    t.session.setInput('short')
+    t.session.submit()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(t.text()).not.toContain('short')
+    expect(t.text()).toContain('Authentication failed')
+    expect(t.session.getSnapshot().input?.prompt).toBe('login: ')
+    await t.send('alice')
+    await t.send(goodPassword)
+    await t.session.whenPrompt()
+    expect(t.text()).not.toContain(goodPassword)
+    expect(t.session.getSnapshot().input?.prompt).toBe('alice@fuku:~$ ')
+    await t.run('whoami')
+    await t.run('echo $USER')
+    expect(t.screen().slice(-3)).toContain('alice')
+  })
 
   it('switches to a newly created per-user home after successful login', async () => {
-    const t = await createTestTerminal();
-    await login(t, 'alice');
-    expect(t.session.shell.env.HOME).toBe('/home/alice');
-    expect(t.session.shell.cwd).toBe('/home/alice');
-    expect(t.session.shell.vfs.isDir('/home/alice')).toBe(true);
-    await t.run('pwd');
-    expect(t.screen().at(-1)).toBe('/home/alice');
-    await t.run('cd ~');
-    expect(t.session.shell.cwd).toBe('/home/alice');
-  });
+    const t = await createTestTerminal()
+    await login(t, 'alice')
+    expect(t.session.shell.env.HOME).toBe('/home/alice')
+    expect(t.session.shell.cwd).toBe('/home/alice')
+    expect(t.session.shell.vfs.isDir('/home/alice')).toBe(true)
+    await t.run('pwd')
+    expect(t.screen().at(-1)).toBe('/home/alice')
+    await t.run('cd ~')
+    expect(t.session.shell.cwd).toBe('/home/alice')
+  })
 
   it('rejects usernames that cannot be used as a safe home directory name', async () => {
-    const t = await createTestTerminal();
-    await t.send('login');
-    await t.send('../root');
-    expect(t.session.getSnapshot().input?.prompt).toBe('login: ');
-    expect(t.session.shell.user).toBe('guest');
-    expect(t.session.shell.env.HOME).toBe('/home/guest');
-  });
+    const t = await createTestTerminal()
+    await t.send('login')
+    await t.send('../root')
+    expect(t.session.getSnapshot().input?.prompt).toBe('login: ')
+    expect(t.session.shell.user).toBe('guest')
+    expect(t.session.shell.env.HOME).toBe('/home/guest')
+  })
 
   it.each([
     '123456789aA!',
@@ -66,13 +66,13 @@ describe('simulated accounts', () => {
     'NoSpecial12345',
     'Aa1!\u{1F600}\u{1F600}\u{1F600}\u{1F600}',
     'Abcdefgh123\u00e9\u00e9',
-  ])('rejects insufficient passwords: %s', async (bad) => {
-    const t = await createTestTerminal();
-    await t.send('login');
-    await t.send('alice');
-    await t.send(bad);
-    expect(t.session.getSnapshot().input?.prompt).toBe('login: ');
-  });
+  ])('rejects insufficient passwords: %s', async bad => {
+    const t = await createTestTerminal()
+    await t.send('login')
+    await t.send('alice')
+    await t.send(bad)
+    expect(t.session.getSnapshot().input?.prompt).toBe('login: ')
+  })
 
   it('enforces guest and root requirements for both names and executable paths', async () => {
     const t = await createTestTerminal({
@@ -86,77 +86,77 @@ describe('simulated accounts', () => {
         },
         { name: 'root-test', summary: 'test', become: true, install: '/bin', run: () => 0 },
       ],
-    });
-    await t.run('su');
-    await t.run('sudo whoami');
-    await t.run('/sbin/reboot');
-    await t.run('/bin/private-test');
-    await t.run('/bin/root-test');
-    expect(t.text()).toContain('su: login required');
-    expect(t.text()).toContain('sudo: login required');
-    expect(t.text()).toContain('/sbin/reboot: login required');
-    expect(t.text()).toContain('/bin/private-test: login required');
-    expect(t.text()).toContain('/bin/root-test: root privileges required');
-    await login(t);
-    await t.run('private-test');
-    await t.run('reboot');
-    expect(t.text()).toContain('reboot: root privileges required');
-    await t.send('su');
-    await t.send(goodPassword);
-    await t.session.whenPrompt();
-    await t.run('/bin/root-test');
-    expect(t.session.shell.env['?']).toBe('0');
-  });
+    })
+    await t.run('su')
+    await t.run('sudo whoami')
+    await t.run('/sbin/reboot')
+    await t.run('/bin/private-test')
+    await t.run('/bin/root-test')
+    expect(t.text()).toContain('su: login required')
+    expect(t.text()).toContain('sudo: login required')
+    expect(t.text()).toContain('/sbin/reboot: login required')
+    expect(t.text()).toContain('/bin/private-test: login required')
+    expect(t.text()).toContain('/bin/root-test: root privileges required')
+    await login(t)
+    await t.run('private-test')
+    await t.run('reboot')
+    expect(t.text()).toContain('reboot: root privileges required')
+    await t.send('su')
+    await t.send(goodPassword)
+    await t.session.whenPrompt()
+    await t.run('/bin/root-test')
+    expect(t.session.shell.env['?']).toBe('0')
+  })
 
   it('supports su, exit, su -c, and sudo without leaving root privileges behind', async () => {
-    const t = await createTestTerminal();
-    await login(t);
-    await t.send('su -');
-    await t.send(goodPassword);
-    await t.session.whenPrompt();
-    expect(t.session.getSnapshot().input?.prompt).toBe('root@fuku:~# ');
-    await t.run('pwd');
-    expect(t.screen().at(-1)).toBe('/root');
-    await t.run('exit');
-    expect(t.session.getSnapshot().input?.prompt).toBe('alice@fuku:~$ ');
-    await t.send('su -c "whoami" root');
-    await t.send(goodPassword);
-    await t.session.whenPrompt();
-    expect(t.screen().at(-1)).toBe('root');
-    await t.send("su -c 'echo $USER'");
-    await t.send(goodPassword);
-    await t.session.whenPrompt();
-    expect(t.screen().at(-1)).toBe('root');
-    await t.send('sudo -u root -- whoami');
-    await t.send(goodPassword);
-    await t.session.whenPrompt();
-    expect(t.screen().at(-1)).toBe('root');
-    expect(t.session.shell.user).toBe('alice');
-    await t.run('sudo -u nobody whoami');
-    expect(t.text()).toContain('sudo: unknown user: nobody');
-    await t.run('su nobody');
-    expect(t.text()).toContain('su: unknown user: nobody');
-  });
+    const t = await createTestTerminal()
+    await login(t)
+    await t.send('su -')
+    await t.send(goodPassword)
+    await t.session.whenPrompt()
+    expect(t.session.getSnapshot().input?.prompt).toBe('root@fuku:~# ')
+    await t.run('pwd')
+    expect(t.screen().at(-1)).toBe('/root')
+    await t.run('exit')
+    expect(t.session.getSnapshot().input?.prompt).toBe('alice@fuku:~$ ')
+    await t.send('su -c "whoami" root')
+    await t.send(goodPassword)
+    await t.session.whenPrompt()
+    expect(t.screen().at(-1)).toBe('root')
+    await t.send("su -c 'echo $USER'")
+    await t.send(goodPassword)
+    await t.session.whenPrompt()
+    expect(t.screen().at(-1)).toBe('root')
+    await t.send('sudo -u root -- whoami')
+    await t.send(goodPassword)
+    await t.session.whenPrompt()
+    expect(t.screen().at(-1)).toBe('root')
+    expect(t.session.shell.user).toBe('alice')
+    await t.run('sudo -u nobody whoami')
+    expect(t.text()).toContain('sudo: unknown user: nobody')
+    await t.run('su nobody')
+    expect(t.text()).toContain('su: unknown user: nobody')
+  })
 
   it('reboots only the terminal and returns to guest without replacing its filesystem', async () => {
-    const t = await createTestTerminal();
-    t.session.shell.vfs.writeFile('/tmp/kept', 'still here');
-    await login(t);
-    await t.send('sudo reboot');
-    await t.send(goodPassword);
-    t.session.skipBoot();
-    await t.session.whenPrompt();
-    expect(t.text()).toContain('FUKU.IO BIOS');
-    expect(t.text()).toContain('login: guest (automatic)');
-    expect(t.session.getSnapshot().input?.prompt).toBe('guest@fuku:~$ ');
-    expect(t.session.shell.vfs.readFile('/tmp/kept')).toBe('still here');
-    expect(t.session.shell.isRoot).toBe(false);
-  });
+    const t = await createTestTerminal()
+    t.session.shell.vfs.writeFile('/tmp/kept', 'still here')
+    await login(t)
+    await t.send('sudo reboot')
+    await t.send(goodPassword)
+    t.session.skipBoot()
+    await t.session.whenPrompt()
+    expect(t.text()).toContain('FUKU.IO BIOS')
+    expect(t.text()).toContain('login: guest (automatic)')
+    expect(t.session.getSnapshot().input?.prompt).toBe('guest@fuku:~$ ')
+    expect(t.session.shell.vfs.readFile('/tmp/kept')).toBe('still here')
+    expect(t.session.shell.isRoot).toBe(false)
+  })
 
   it('does not grant root just because a user logs in as root', async () => {
-    const t = await createTestTerminal();
-    await login(t, 'root');
-    await t.run('reboot');
-    expect(t.text()).toContain('reboot: root privileges required');
-  });
-});
+    const t = await createTestTerminal()
+    await login(t, 'root')
+    await t.run('reboot')
+    expect(t.text()).toContain('reboot: root privileges required')
+  })
+})

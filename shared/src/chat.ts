@@ -5,34 +5,34 @@
  */
 
 export interface ChatRoomInfo {
-  id: string;
-  name: string;
-  topic: string;
-  users: number;
+  id: string
+  name: string
+  topic: string
+  users: number
 }
 
 export interface ChatRoomsResponse {
-  rooms: ChatRoomInfo[];
+  rooms: ChatRoomInfo[]
 }
 
 export interface ChatMessage {
-  id: string;
-  room: string;
-  nick: string;
-  text: string;
+  id: string
+  room: string
+  nick: string
+  text: string
   /** Unix epoch milliseconds, set by the server. */
-  ts: number;
+  ts: number
 }
 
 /** Messages the client sends over the chat WebSocket. */
 export type ChatClientEvent =
   | { type: 'join'; room: string; nick: string }
   | { type: 'say'; room: string; text: string }
-  | { type: 'leave'; room: string };
+  | { type: 'leave'; room: string }
 
 /** Messages the server sends over the chat WebSocket. */
 export type ChatServerEvent =
   | { type: 'joined'; room: string; users: string[] }
   | { type: 'message'; message: ChatMessage }
   | { type: 'presence'; room: string; nick: string; state: 'join' | 'leave' }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
