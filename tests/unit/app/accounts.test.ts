@@ -25,7 +25,7 @@ describe('simulated accounts', () => {
     t.session.submit()
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(t.text()).not.toContain('short')
-    expect(t.text()).toContain('Authentication failed')
+    expect(t.text()).toContain('Access denied.')
     expect(t.session.getSnapshot().input?.prompt).toBe('login: ')
     await t.send('alice')
     await t.send(goodPassword)
