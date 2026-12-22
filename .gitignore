@@ -17,6 +17,13 @@ dist/
 **/*.secrets/**
 **/*.secrets.*/**
 
+.act/
+
+!.github/linters/super-linter.env
+.devcontainer/mount/.*CommandMarker
+
+tmp/
+
 # Created by https://www.toptal.com/developers/gitignore/api/windows,linux,macos,node,python
 # Edit at https://www.toptal.com/developers/gitignore?templates=windows,linux,macos,node,python
 
