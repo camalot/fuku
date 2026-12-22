@@ -1,0 +1,80 @@
+version: '3'
+
+# Local entry points. Each task wraps a pnpm script, so CI and local runs agree.
+# Run `task` to list everything.
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  install:
+    desc: Install dependencies
+    cmds:
+      - pnpm install
+
+  dev:
+    desc: Run the app (http://localhost:5173) and the API (http://localhost:3001) together
+    cmds:
+      - pnpm dev
+
+  dev:app:
+    desc: Run only the Vite dev server
+    cmds:
+      - pnpm dev:app
+
+  dev:api:
+    desc: Run only the API (watch mode)
+    cmds:
+      - pnpm dev:api
+
+  build:
+    desc: Production build of the app and the API
+    cmds:
+      - pnpm build
+
+  lint:
+    desc: ESLint
+    cmds:
+      - pnpm lint
+
+  lint:fix:
+    desc: ESLint with autofix
+    cmds:
+      - pnpm lint:fix
+
+  format:
+    desc: Format everything with Prettier
+    cmds:
+      - pnpm format
+
+  format:check:
+    desc: Check formatting without writing
+    cmds:
+      - pnpm format:check
+
+  typecheck:
+    desc: Type-check every package
+    cmds:
+      - pnpm typecheck
+
+  test:
+    desc: Run the test suite
+    cmds:
+      - pnpm test
+
+  test:watch:
+    desc: Run tests in watch mode
+    cmds:
+      - pnpm test:watch
+
+  check:
+    desc: Everything CI runs - format, lint, typecheck, test, build
+    cmds:
+      - pnpm check
+
+  clean:
+    desc: Remove build output
+    cmds:
+      - pnpm clean

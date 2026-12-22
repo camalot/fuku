@@ -1,0 +1,70 @@
+/* Design tokens. Theme = phosphor colour; the dark backgrounds never change. */
+:root {
+  color-scheme: dark;
+
+  --page: #0a0b0b;
+  --bezel: #191a1b;
+  --bg: #121314;
+
+  --fg: #33ff66;
+  --fg-dim: #2bc75a;
+  --fg-bright: #b8ffcb;
+  --fg-error: #ff6b5e;
+  --glow: rgba(51, 255, 102, 0.45);
+
+  --font: 'VT323', 'IBM Plex Mono', ui-monospace, monospace;
+  --font-size: clamp(20px, 0.9vw + 14px, 30px);
+  --line-height: 1.15;
+}
+
+:root[data-theme='amber'] {
+  --fg: #ffb000;
+  --fg-dim: #cc8a00;
+  --fg-bright: #ffe19a;
+  --glow: rgba(255, 176, 0, 0.45);
+}
+
+:root[data-theme='white'] {
+  --fg: #e6e6e1;
+  --fg-dim: #a9a9a3;
+  --fg-bright: #ffffff;
+  --glow: rgba(230, 230, 225, 0.35);
+}
+
+:root[data-theme='cyan'] {
+  --fg: #5fe8ff;
+  --fg-dim: #3fb4cc;
+  --fg-bright: #c4f6ff;
+  --glow: rgba(95, 232, 255, 0.45);
+}
+
+:root[data-font='plex'] {
+  --font: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-size: clamp(13px, 0.5vw + 11px, 19px);
+  --line-height: 1.4;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--page);
+  color: var(--fg);
+  font-family: var(--font);
+  overflow: hidden;
+}
+
+::selection {
+  background: var(--fg);
+  color: var(--bg);
+}

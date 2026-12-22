@@ -1,0 +1,97 @@
+.term {
+  position: relative;
+  height: 100%;
+  font-family: var(--font);
+  font-size: var(--font-size);
+  line-height: var(--line-height);
+  color: var(--fg);
+  text-shadow:
+    0 0 1px var(--fg),
+    0 0 7px var(--glow);
+  animation: text-flicker 5s infinite;
+  cursor: text;
+}
+
+html[data-crt='off'] .term {
+  text-shadow: none;
+  animation: none;
+}
+
+.term-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fg-dim) transparent;
+}
+
+.term-line,
+.term-input-row {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.term-art {
+  font-family: Consolas, 'DejaVu Sans Mono', 'Courier New', monospace;
+  line-height: 1;
+}
+
+.tone-dim {
+  color: var(--fg-dim);
+}
+
+.tone-bright {
+  color: var(--fg-bright);
+}
+
+.tone-error {
+  color: var(--fg-error);
+  text-shadow: 0 0 7px rgba(255, 107, 94, 0.4);
+}
+
+.term-input-row {
+  min-height: 1em;
+}
+
+.term-prompt {
+  color: var(--fg-bright);
+}
+
+/* Block cursor: an inverse-video cell that blinks. */
+.term-cursor {
+  background: var(--fg);
+  color: var(--bg);
+  text-shadow: none;
+  animation: blink 1.06s steps(1) infinite;
+}
+
+.term-cursor-idle {
+  opacity: 0.6;
+}
+
+@keyframes blink {
+  50% {
+    background: transparent;
+    color: inherit;
+  }
+}
+
+/* Off-screen but focusable, so the browser (and mobile keyboards) still treat it as a field. */
+.term-hidden-input {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  font-size: 16px; /* stops iOS zooming on focus */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term-cursor {
+    animation: none;
+  }
+}
