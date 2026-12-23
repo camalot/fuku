@@ -1,7 +1,9 @@
+import packageJson from '../../package.json' with { type: 'json' }
+
 export const SITE = {
   name: 'fuku.io',
   hostname: 'fuku',
-  version: '0.1.0',
+  version: packageJson.version,
   defaultUser: 'guest',
   home: '/home/guest',
 } as const

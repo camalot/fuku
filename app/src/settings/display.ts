@@ -1,4 +1,4 @@
-export const THEMES = ['green', 'amber', 'white', 'cyan'] as const
+export const THEMES = ['green', 'amber', 'white', 'cyan', 'red'] as const
 export const FONTS = ['vt323', 'plex', 'warale'] as const
 
 export type ThemeName = (typeof THEMES)[number]

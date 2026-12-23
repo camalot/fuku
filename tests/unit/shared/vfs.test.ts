@@ -1,5 +1,6 @@
 import { createDefaultTree, Vfs, VfsError } from '@fuku/shared'
 import { describe, expect, it } from 'vitest'
+import packageJson from '../../../package.json' with { type: 'json' }
 
 describe('Vfs', () => {
   it('has the standard unix directories', () => {
@@ -14,6 +15,7 @@ describe('Vfs', () => {
     const names = vfs.list('/home/guest').map(e => e.name)
     expect(names).toEqual([...names].sort())
     expect(vfs.readFile('/etc/hostname')).toBe('fuku\n')
+    expect(vfs.readFile('/etc/os-release')).toContain(`VERSION="${packageJson.version}"`)
   })
 
   it('reports errors with unix-style codes', () => {

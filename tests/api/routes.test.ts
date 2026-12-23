@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import packageJson from '../../package.json' with { type: 'json' }
 import { buildServer } from '../../api/src/server'
 
 let app: Awaited<ReturnType<typeof buildServer>>
@@ -17,7 +18,7 @@ describe('GET /api/health', () => {
   it('reports ok', async () => {
     const res = await app.inject('/api/health')
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toMatchObject({ status: 'ok', service: 'fuku-api' })
+    expect(res.json()).toMatchObject({ status: 'ok', service: 'fuku-api', version: packageJson.version })
   })
 })
 
