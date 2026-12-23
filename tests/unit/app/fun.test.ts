@@ -23,22 +23,6 @@ describe('interactive fun commands', () => {
     expect(t.session.shell.env['?']).toBe('130')
   })
 
-  it('runs the staged neo scene and cancels its timed pause', async () => {
-    const t = await createTestTerminal()
-    await t.send('neo')
-    await waitForInput(t, 'Press Ctrl+X, or type X and press Enter: ')
-    await t.send('x')
-    await waitForInput(t, 'Type ESC and press Enter (1/3): ')
-    await t.send('esc')
-    await waitForInput(t, 'Type ESC and press Enter (2/3): ')
-    await t.send('esc')
-    await waitForInput(t, 'Type ESC and press Enter (3/3): ')
-    await t.send('esc')
-    t.session.interrupt()
-    await t.session.whenPrompt()
-    expect(t.session.shell.env['?']).toBe('130')
-  })
-
   it('can interrupt the otv scene during its pause', async () => {
     const t = await createTestTerminal()
     await t.send('otv')

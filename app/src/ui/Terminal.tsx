@@ -52,6 +52,11 @@ export function Terminal({ session }: { session: TerminalSession }) {
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     session.skipBoot()
+    if (session.keyDown(e.nativeEvent)) {
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     if (e.ctrlKey && !e.altKey && !e.metaKey) {
       const key = e.key.toLowerCase()
       // Leave Ctrl+C alone when the user has text selected, so copy still works.

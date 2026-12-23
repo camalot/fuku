@@ -7,7 +7,7 @@ import type { HomeStorage } from './homes'
 import type { CommandRegistry } from './registry'
 import { InteractiveScreen } from './screen'
 import { Shell } from './shell'
-import type { DisplayHost, Io, ReadLineOptions, TerminalScreen, Tone } from './types'
+import type { DisplayHost, Io, ReadLineOptions, TerminalKeyEvent, TerminalScreen, Tone } from './types'
 
 export interface Line {
   id: number
@@ -157,11 +157,23 @@ export class TerminalSession {
     this.setValue(value)
   }
 
+  /** Return true when the active read consumes this key. */
+  keyDown(event: TerminalKeyEvent): boolean {
+    const active = this.active
+    const value = active?.options.onKeyDown?.(event)
+    if (!active || value === undefined) return false
+    this.finishRead(active, value)
+    return true
+  }
+
   submit(): void {
     const active = this.active
     if (!active) return
-    const value = this.inputValue
-    this.append(`${active.prompt}${active.options.secret ? '' : value}\n`, 'normal')
+    this.finishRead(active, this.inputValue)
+  }
+
+  private finishRead(active: ActiveRead, value: string): void {
+    this.append(`${active.prompt}${active.options.secret ? '' : this.inputValue}\n`, 'normal')
     this.active = null
     this.atShellPrompt = false
     this.inputValue = ''

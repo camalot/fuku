@@ -22,7 +22,11 @@ export interface ReadLineOptions {
   /** Provide to enable up/down history navigation. Marks this read as the shell prompt. */
   history?: readonly string[]
   complete?: (line: string, cursor?: number) => Completion | null
+  /** Return a value to consume the key and finish the read, or undefined to pass it through. */
+  onKeyDown?: (event: TerminalKeyEvent) => string | undefined
 }
+
+export type TerminalKeyEvent = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>
 
 /** An alternate 80x24 terminal screen for interactive programs. */
 export interface TerminalScreen {

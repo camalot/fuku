@@ -54,6 +54,20 @@ execution, including commands run through `sudo`. They default to false.
 - A new API route needs three things: the wire type in `shared/src/api.ts`, the route in `api/src/routes/`, and a method on `ApiClient` in `app/src/api/client.ts`.
 - Add a test. `tests/helpers/harness.ts` gives you a headless terminal; see `tests/unit/app/commands.test.ts`.
 
+### Scene hotkeys
+
+`waitFor(io, prompt, pattern, retry, retryType, hotkey)` accepts a hotkey string or
+an array of strings, such as `['CTRL+C', 'CTRL+ALT+X', 'ESC', 'X', 'F1']`.
+Keys match `KeyboardEvent.key` case-insensitively; modifiers must match exactly.
+Use `ESC` for Escape, `SPACE` for space, and `CTRL`, `ALT`, `SHIFT`, or `META`
+as modifiers. A matched key is consumed before terminal shortcuts run; other keys
+continue through normal input handling. Browsers or the operating system may reserve
+some shortcuts.
+
+A matching hotkey immediately returns `{ type: 'hotkey', response: configuredHotkey }`.
+A submitted line matching the pattern still returns a string. `runScene` wait steps
+also accept `hotkey`; either a matching line or hotkey advances the scene.
+
 ## Wrapping a remote host
 
 Add the host and port to `REMOTE_HOSTS` in `shared/src/remote-hosts.ts`. A shortcut command (`telehack`, `batmud`, ...) is generated from it automatically, and the exact host and port join the API allowlist. Set `encoding: 'cp437'` for legacy BBSes; otherwise UTF-8 is used. See [telnet-bridge.md](deferred/telnet-bridge.md) for limits and deployment considerations.
