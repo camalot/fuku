@@ -105,11 +105,12 @@ export class TerminalSession {
   private async runStartup(boot: boolean): Promise<void> {
     const io = this.createIo()
     this.booting = boot
-    const tree = boot ? await runBoot(io, this.deps.api) : createDefaultTree()
+    const tree = boot ? await runBoot(io, this.deps.api, this.shell.defaultUser) : createDefaultTree()
     this.booting = false
     this.skipping = false
     this.deps.vfs.load(tree)
     installCommands(this.deps.vfs, this.deps.registry)
+    this.shell.restoreLogin(io)
     if (boot) {
       try {
         io.write(this.deps.vfs.readFile('/etc/motd'))
@@ -121,12 +122,12 @@ export class TerminalSession {
   }
 
   private async reboot(io: Io): Promise<void> {
-    this.shell.login(SITE.defaultUser)
-    this.shell.history.length = 0
     io.clear()
+    this.shell.restoreLogin(io)
+    this.shell.history.length = 0
     this.booting = true
     try {
-      await runBoot(io, this.deps.api)
+      await runBoot(io, this.deps.api, this.shell.user)
       io.write(this.deps.vfs.readFile('/etc/motd'))
     } finally {
       this.booting = false

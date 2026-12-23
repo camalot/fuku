@@ -8,7 +8,10 @@ Let a visitor have an identity (a login, a home directory that keeps its files, 
 
 ## What exists today
 
-- Each terminal starts as `guest` with `/home/guest`. After a successful login, the
+- A terminal starts as the last logged-in user, or as `guest` with `/home/guest` if
+  there is none. The username (never the password) is saved in `localStorage` under
+  `fuku.user`. It is replaced by logging in as someone else and cleared by `logout`;
+  `su` and `sudo` do not change it. Terminals already open keep their current user. After a successful login, the
   shell switches to `/home/<user>` and loads its browser-local home directory.
   `login` and `logout` prompt for a username and a password over 12 characters
   with uppercase, lowercase, a number, and a non-whitespace special character. Any
@@ -17,7 +20,7 @@ Let a visitor have an identity (a login, a home directory that keeps its files, 
 - `su` and `sudo` simulate root access after login. `su [-l | -] [-c command] [root]`
   and `sudo [-u root] [--] command [args...]` support root only; other options and
   users are not implemented. `exit` leaves the root shell. `reboot` requires root,
-  replays terminal boot, and returns to guest without restarting the browser or server.
+  replays terminal boot, and starts again as the saved user without restarting the browser or server.
 - These client-side checks are a game mechanic, **not authentication or security**.
   Do not use a real password. Local data is not protected from other browser users.
 - Home files for logged-in users are saved in `localStorage` under `fuku.home.<user>`.

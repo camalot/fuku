@@ -24,6 +24,7 @@ export function memoryStorage(): HomeStorage {
   return {
     getItem: key => entries.get(key) ?? null,
     setItem: (key, value) => void entries.set(key, value),
+    removeItem: key => void entries.delete(key),
   }
 }
 

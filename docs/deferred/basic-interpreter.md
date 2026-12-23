@@ -1,32 +1,49 @@
 # BASIC interpreter
 
-**Status:** Stub
+**Status:** Partial
 
 ## Goal
 
-`basic` drops you into a period-appropriate BASIC: numbered lines, `RUN`, `LIST`, `SAVE`/`LOAD` against the virtual filesystem, so visitors can type in programs (and so the site can ship demo programs in `/usr/share/basic`).
+`basic` drops you into a Microsoft-style BASIC that leans toward QBasic: line numbers are optional and labels can be names. Visitors can type in programs, save them to their home directory, and run the demos in `/usr/share/basic`.
 
 ## What exists today
 
-`app/src/commands/basic.ts`: prints a banner and `READY.`, understands `PRINT "text"` (or `?`) in immediate mode and `BYE`; everything else prints `?SYNTAX ERROR`.
+Programs run only in the browser. The API never sees or runs them, and a program can only print, read input, sleep and beep: it has no access to the shell or the network.
 
-## Open questions
+The interpreter is in `app/src/basic/` and knows nothing about the terminal; `app/src/commands/basic.ts` adds the prompt and files.
 
-- Which dialect? (Commodore BASIC V2 feel, Microsoft BASIC, or something simpler.) This decides number formatting, string functions and error messages.
-- Sandboxing: infinite loops must be interruptible (Ctrl+C already aborts `ctx.signal`) and must not freeze the tab; the interpreter needs to yield regularly.
-- Should programs be able to call terminal commands, or reach the network? Suggest no.
+| File           | Role                                                                          |
+| -------------- | ----------------------------------------------------------------------------- |
+| `lexer.ts`     | Source line to tokens                                                         |
+| `compiler.ts`  | Tokens to a flat list of closures; blocks and `GOTO` become jumps in the list |
+| `functions.ts` | Built-in functions                                                            |
+| `runtime.ts`   | Variables, output formatting, and the run loop                                |
+| `source.ts`    | The program being edited                                                      |
 
-## Proposed approach
+The run loop yields to the browser about every 12 ms, so endless loops do not freeze the tab and Ctrl+C always works. Ctrl+C stops the program but not BASIC.
 
-- Put the interpreter in `app/src/basic/` (or `shared/` if the API should ever run programs): tokenizer, parser to an AST, then an async tree-walking evaluator that `await`s `io.sleep(0)` every N statements to yield and honour the abort signal.
-- Statements to start: `PRINT`, `LET`, `INPUT`, `IF/THEN`, `GOTO`, `GOSUB/RETURN`, `FOR/NEXT`, `REM`, `END`, `DIM`. Functions: `INT`, `RND`, `LEN`, `LEFT$`, `RIGHT$`, `MID$`, `STR$`, `VAL`.
-- Direct-mode commands: `RUN`, `LIST`, `NEW`, `SAVE "name"`, `LOAD "name"`.
-- `INPUT` maps to `io.readLine`.
-- Pure functions in, text out: easy to unit test without the terminal.
+### Language
+
+- Statements: `PRINT`/`?` (`;`, `,`, `TAB`, `SPC`), `LET`, `INPUT`, `LINE INPUT`, `IF`/`ELSEIF`/`ELSE`/`END IF` (one line or block), `FOR`/`NEXT`, `WHILE`/`WEND`, `DO`/`LOOP` with `WHILE` or `UNTIL`, `EXIT FOR`/`EXIT DO`, `SELECT CASE`, `GOTO`, `GOSUB`/`RETURN`, `ON ... GOTO`/`GOSUB`, `DIM`, `REDIM`, `CONST`, `DATA`/`READ`/`RESTORE`, `SWAP`, `RANDOMIZE`, `CLS`, `SLEEP`, `BEEP`, `SOUND`, `REM`/`'`, `END`, `STOP`.
+- Operators: `^`, `*`, `/`, `\`, `MOD`, `+`, `-`, comparisons, `NOT`, `AND`, `OR`, `XOR`, `EQV`, `IMP`. True is -1.
+- Functions: `ABS` `ASC` `ATN` `CHR$` `CINT` `CLNG` `COS` `DATE$` `EXP` `FIX` `HEX$` `INSTR` `INT` `LBOUND` `LCASE$` `LEFT$` `LEN` `LOG` `LTRIM$` `MID$` `OCT$` `RIGHT$` `RND` `RTRIM$` `SGN` `SIN` `SPACE$` `SQR` `STR$` `STRING$` `TAN` `TIME$` `TIMER` `UBOUND` `UCASE$` `VAL`.
+- Types: `$`, `%`, `&`, `!`, `#` suffixes or `DIM x AS type`. `SINGLE` and `DOUBLE` are both stored as doubles and print seven significant digits.
+
+### Prompt
+
+`RUN`, `LIST`, `EDIT`, `INSERT`, `DELETE`, `NEW`, `SAVE`, `LOAD`, `FILES`, `HELP`, `BYE`. Type a numbered line to add it, as in GW-BASIC, or use `EDIT` to type a program without line numbers; `LIST` then numbers the lines in a margin for `EDIT n`, `INSERT n` and `DELETE n`. `basic file.bas` runs a program from the shell.
+
+Differences from the originals:
+
+- `RND` is random from the start; use `RANDOMIZE n` for a repeatable sequence.
+- `SAVE` always writes text and needs a login.
 
 ## Tasks
 
-- [ ] Choose dialect
-- [ ] Tokenizer + parser + evaluator with tests
-- [ ] `SAVE`/`LOAD` (depends on writable filesystem in [accounts-and-persistence.md](accounts-and-persistence.md))
-- [ ] Ship demo programs (hello, guess-the-number, 10 PRINT)
+- [x] Choose dialect
+- [x] Lexer, compiler and runtime with tests
+- [x] `SAVE`/`LOAD`
+- [x] Ship demo programs (hello, guess-the-number, 10 PRINT)
+- [ ] `SUB`, `FUNCTION`, `DEF FN`
+- [ ] `PRINT USING`
+- [ ] `INKEY$`, `LOCATE`, `COLOR` (need the full-screen terminal, `io.openScreen()`)

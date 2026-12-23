@@ -149,7 +149,7 @@ describe('simulated accounts', () => {
     expect(t.text()).toContain('su: unknown user: nobody')
   })
 
-  it('reboots only the terminal and returns to guest without replacing its filesystem', async () => {
+  it('reboots only the terminal and stays logged in without replacing its filesystem', async () => {
     const t = await createTestTerminal()
     t.session.shell.vfs.writeFile('/tmp/kept', 'still here')
     await login(t)
@@ -158,8 +158,8 @@ describe('simulated accounts', () => {
     t.session.skipBoot()
     await t.session.whenPrompt()
     expect(t.text()).toContain('FUKU.IO BIOS')
-    expect(t.text()).toContain('login: guest (automatic)')
-    expect(t.session.getSnapshot().input?.prompt).toBe('guest@fuku:~$ ')
+    expect(t.text()).toContain('login: alice (automatic)')
+    expect(t.session.getSnapshot().input?.prompt).toBe('alice@fuku:~$ ')
     expect(t.session.shell.vfs.readFile('/tmp/kept')).toBe('still here')
     expect(t.session.shell.isRoot).toBe(false)
   })
@@ -204,6 +204,63 @@ describe('simulated accounts', () => {
     await reloaded.run('cat ~/note')
     expect(reloaded.screen().at(-1)).toBe('private-two')
     expect(storage.getItem('fuku.home.guest')).toBeNull()
+  })
+
+  it('starts new sessions as the last logged-in user until logout', async () => {
+    const storage = memoryStorage()
+    const first = await createTestTerminal({ storage })
+    expect(first.session.shell.user).toBe('guest')
+    await login(first, 'user1')
+    await first.run("echo 'export PROFILE_USER=one' > ~/.profile")
+
+    const second = await createTestTerminal({ storage })
+    expect(second.session.getSnapshot().input?.prompt).toBe('user1@fuku:~$ ')
+    expect(second.session.shell.env.PROFILE_USER).toBe('one')
+    await second.send('su')
+    await second.send(goodPassword)
+    await second.session.whenPrompt()
+    expect(second.session.shell.isRoot).toBe(true)
+
+    const third = await createTestTerminal({ storage })
+    expect(third.session.getSnapshot().input?.prompt).toBe('user1@fuku:~$ ')
+    await third.send('login')
+    await third.send('user2')
+    await third.send(goodPassword)
+    await third.session.whenPrompt()
+
+    const fourth = await createTestTerminal({ storage })
+    expect(fourth.session.shell.user).toBe('user2')
+    await fourth.send('logout')
+
+    const fifth = await createTestTerminal({ storage })
+    expect(fifth.session.getSnapshot().input?.prompt).toBe('guest@fuku:~$ ')
+  })
+
+  it.each(['root', '../root'])('starts as guest when the saved user is invalid: %s', async user => {
+    const storage = memoryStorage()
+    storage.setItem('fuku.user', user)
+    const t = await createTestTerminal({ storage })
+    expect(t.session.getSnapshot().input?.prompt).toBe('guest@fuku:~$ ')
+  })
+
+  it('starts as guest when the saved user has a corrupted home, keeping the data', async () => {
+    const storage = memoryStorage()
+    storage.setItem('fuku.user', 'alice')
+    storage.setItem('fuku.home.alice', '{"type":"file"}')
+    const t = await createTestTerminal({ storage })
+    expect(t.text()).toContain('login: alice: invalid saved home directory')
+    expect(t.session.shell.user).toBe('guest')
+    expect(storage.getItem('fuku.home.alice')).toBe('{"type":"file"}')
+  })
+
+  it('still logs in when the default user cannot be saved', async () => {
+    const storage = memoryStorage()
+    storage.setItem = () => {
+      throw new Error('quota exceeded')
+    }
+    const t = await createTestTerminal({ storage })
+    await login(t, 'alice')
+    expect(t.session.shell.user).toBe('alice')
   })
 
   it('exposes ownership and rejects joshua execution by other users', async () => {

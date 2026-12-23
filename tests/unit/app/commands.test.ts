@@ -134,6 +134,7 @@ describe('filesystem commands', () => {
     const t = await createTestTerminal({
       storage: {
         getItem: () => null,
+        removeItem: () => undefined,
         setItem: () => {
           throw new Error('storage is full')
         },
@@ -236,16 +237,5 @@ describe('api-backed commands', () => {
     expect(t.text()).toContain('telnet: not implemented')
     await t.run('telnet batmud 99999')
     expect(t.text()).toContain('telnet: invalid port: 99999')
-  })
-})
-
-describe('stub programs', () => {
-  it('basic handles PRINT and rejects everything else', async () => {
-    const t = await createTestTerminal()
-    await t.send('basic')
-    for (const line of ['PRINT "HELLO"', 'GOTO 10', 'BYE']) await t.send(line)
-    await t.session.whenPrompt()
-    expect(t.screen()).toContain('HELLO')
-    expect(t.text()).toContain('?SYNTAX ERROR')
   })
 })

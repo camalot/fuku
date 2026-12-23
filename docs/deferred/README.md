@@ -8,8 +8,8 @@ Everything stubbed or postponed in the MVP has a doc here. Each follows the same
 | ---------------------------------------------------------- | ----------- | -------------------------------------------------------------- |
 | [telnet-bridge.md](telnet-bridge.md)                       | Stub        | Browser to telnet/BBS/MUD through a WebSocket relay in the API |
 | [chat.md](chat.md)                                         | Stub        | Live multi-user chat over WebSocket                            |
-| [basic-interpreter.md](basic-interpreter.md)               | Stub        | A real BASIC (currently `PRINT "..."` only)                    |
-| [games.md](games.md)                                       | Not started | A fake game / text adventure / BBS door games                  |
+| [basic-interpreter.md](basic-interpreter.md)               | Partial     | QBasic-style BASIC; `SUB`/`FUNCTION` and graphics remain       |
+| [games.md](games.md)                                       | Partial     | Four classics done; text adventure / BBS door games remain     |
 | [shell-features.md](shell-features.md)                     | Partial     | Pipes, redirects, globbing, scripts, aliases                   |
 | [accounts-and-persistence.md](accounts-and-persistence.md) | Not started | Login, writable home directories, saved state                  |
 | [crt-rendering.md](crt-rendering.md)                       | Partial     | ANSI colour, true barrel distortion, sound, extra fonts        |

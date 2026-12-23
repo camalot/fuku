@@ -47,6 +47,8 @@ execution, including commands run through `sudo`. They default to false.
 
 - Errors go to `io.error`, with the `name: ` prefix, and return non-zero.
 - Interactive programs loop on `await io.readLine({ prompt })`. See `commands/chat.ts` and `commands/basic.ts`.
+- Games go in `app/src/commands/games/`, one per file, and register themselves. Wrap them with `defineGame()` from `games/support/define.ts`, which installs them in `/usr/games`. To offer another round, call `playAgain(io)` from the same file after a win or loss, as `hangman` does. Keep helpers in `support/` and word lists in `data/`.
+- Interactive programs that should survive Ctrl+C can run each step inside `shell.interruptible(io => ...)`, as `basic` does.
 - Full-screen programs can use `io.openScreen()` for an 80x24 ANSI terminal. Subscribe with `onInput`, write output with `write`, and always call `close()` in `finally`.
 - Stream commands consume piped or redirected input with `for await (const chunk of io.stdin)`.
 - Reusable text-driven scenes can use the helpers in `commands/scenes.ts`.

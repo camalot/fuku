@@ -6,6 +6,7 @@ extend-exclude = [
   "CHANGELOG.md",
   "*_test.go",
   ".reference/**",
+  "app/src/commands/games/data/**",
 ]
 ignore-hidden = true
 ignore-files = true

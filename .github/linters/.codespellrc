@@ -2,7 +2,7 @@
 [codespell]
 
 # Comma-separated list of files to skip.
-skip = vendor/,.git/,.devcontainer/,CHANGELOG.md
+skip = vendor/,.git/,.devcontainer/,CHANGELOG.md,app/src/commands/games/data/
 
 ignore-words = .github/linters/.codespellignore
 # Custom dictionary file that contains spelling corrections.

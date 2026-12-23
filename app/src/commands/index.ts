@@ -11,7 +11,6 @@ import { help, man } from './help'
 import { neofetch } from './neofetch'
 import { motd, status, telnet, telnetWrappers } from './network'
 import { grep, head, sort, tail, wc } from './streams'
-import { joshua, otv } from './fun'
 
 import { games } from './games'
 
@@ -67,8 +66,6 @@ export const defaultCommands: readonly Command[] = [
   chat,
   basic,
   ...games,
-  joshua,
-  otv,
   // display
   theme,
   font,

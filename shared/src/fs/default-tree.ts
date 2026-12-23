@@ -1,4 +1,5 @@
 import { SITE } from '../meta'
+import { BASIC_DEMOS } from './basic-demos'
 import { type VfsDir, type VfsNode } from './vfs'
 
 const dir = (children: Record<string, VfsNode> = {}, owner?: string): VfsDir => ({
@@ -57,6 +58,7 @@ export function createDefaultTree(): VfsDir {
       bin: dir(),
       games: dir(),
       local: dir({ bin: dir() }),
+      share: dir({ basic: dir(BASIC_DEMOS) }),
     }),
     etc: dir({
       motd: file(MOTD),

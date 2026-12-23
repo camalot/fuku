@@ -48,11 +48,13 @@ dependency changes rebuild the image. Press Ctrl+C to stop.
 | `task lint:fix` / `task format` | Autofix                                    |
 | `task build`                    | Production builds of app and API           |
 
-Try these in the terminal: `help`, `ls /bin`, `cat /etc/motd`, `telnet`, `theme amber`, `chat`, `basic`.
+Try these in the terminal: `help`, `ls /bin`, `cat /etc/motd`, `telnet`, `theme amber`, `chat`, `basic`,
+`hangman`, `guess`, `wumpus`, `fortune`.
 
 `logout` prompts for a simulated login. Any password longer than 12 characters with
 uppercase, lowercase, a number and a special character works; do not use a real
-password. `su`, `sudo` and `reboot` are terminal simulations, not security controls.
+password. New sessions in the same browser start as the last logged-in user until
+`logout`. `su`, `sudo` and `reboot` are terminal simulations, not security controls.
 
 ## Docs
 

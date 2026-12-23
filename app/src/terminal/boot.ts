@@ -13,9 +13,9 @@ async function step(io: Io, label: string, run: () => Promise<string>): Promise<
 /**
  * The fake power-on sequence. It also does real work: it checks the API and
  * mounts the filesystem image, falling back to the bundled image if the API is down.
- * Returns the filesystem tree to mount.
+ * `user` is announced as the automatic login. Returns the filesystem tree to mount.
  */
-export async function runBoot(io: Io, api: ApiClient): Promise<VfsDir> {
+export async function runBoot(io: Io, api: ApiClient, user: string): Promise<VfsDir> {
   // Start the real requests now so they overlap with the animation.
   const health = api.health().then(
     () => true,
@@ -53,7 +53,7 @@ export async function runBoot(io: Io, api: ApiClient): Promise<VfsDir> {
 
   io.writeln()
   io.writeln(`${SITE.name} (FUKU/OS ${SITE.version}) tty1`, 'dim')
-  io.writeln(`login: ${SITE.defaultUser} (automatic)`, 'dim')
+  io.writeln(`login: ${user} (automatic)`, 'dim')
   await io.sleep(250)
   return root ?? createDefaultTree()
 }

@@ -1,6 +1,6 @@
 import { basename, joinPath, SITE, Vfs, VfsError, type VfsDir, type VfsNode } from '@fuku/shared'
 
-export type HomeStorage = Pick<Storage, 'getItem' | 'setItem'>
+export type HomeStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const PROFILE_DEFAULTS: Readonly<Record<string, string>> = {
   joshua: '/usr/local/bin/joshua && logout\n',

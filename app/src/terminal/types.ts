@@ -78,6 +78,11 @@ export interface ShellHandle {
   removeHome(path: string, recursive: boolean, force: boolean): void
   copyHome(source: string, target: string, recursive: boolean, move: boolean): void
   reboot(io: Io): Promise<void>
+  /**
+   * Run part of a command so that Ctrl+C aborts only that part: `run` gets its own Io,
+   * which rejects with an AbortError, and the command carries on afterwards.
+   */
+  interruptible<T>(run: (io: Io) => Promise<T>): Promise<T>
 }
 
 /** Lets commands read and change display settings (theme, font, CRT effects). */

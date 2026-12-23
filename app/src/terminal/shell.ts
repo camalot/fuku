@@ -5,6 +5,7 @@ import { isAbortError } from './abort'
 import { HomeFilesystem, type HomeStorage } from './homes'
 import { ParseError, parse, tokenize, type ParsedCommand } from './parse'
 import type { CommandRegistry } from './registry'
+import { SavedLogin } from './saved-login'
 import type { Command, Completion, DisplayHost, Io, ShellHandle, Tone } from './types'
 
 export interface ShellDeps {
@@ -40,6 +41,7 @@ export class Shell implements ShellHandle {
   private account: string
   private profilePending = true
   private readonly homes: HomeFilesystem
+  private readonly savedLogin: SavedLogin
 
   constructor(private readonly deps: ShellDeps) {
     this.user = deps.user ?? SITE.defaultUser
@@ -48,6 +50,7 @@ export class Shell implements ShellHandle {
     this.hostname = deps.hostname ?? SITE.hostname
     this.vfs = deps.vfs
     this.homes = new HomeFilesystem(this.vfs, deps.storage)
+    this.savedLogin = new SavedLogin(deps.storage)
     this.cwd = SITE.home
     this.env = Object.assign(Object.create(null) as Record<string, string>, {
       HOME: SITE.home,
@@ -72,7 +75,29 @@ export class Shell implements ShellHandle {
     return this.root
   }
 
+  /** Switch user and make them the default for new sessions. Logging in as guest clears the default. */
   login(user: string): void {
+    this.switchUser(user)
+    this.savedLogin.set(user)
+  }
+
+  /** The user new sessions start as. */
+  get defaultUser(): string {
+    return this.savedLogin.get()
+  }
+
+  /** Start as the saved user, or as guest if there is none or their home cannot be loaded. */
+  restoreLogin(io: Io): void {
+    const user = this.defaultUser
+    try {
+      this.switchUser(user)
+    } catch (err) {
+      io.error(`login: ${user}: ${err instanceof Error ? err.message : String(err)}`)
+      this.switchUser(SITE.defaultUser)
+    }
+  }
+
+  private switchUser(user: string): void {
     if (!HOME_USER_RE.test(user) || user === '.' || user === '..' || user === '__proto__') {
       throw new Error('invalid username')
     }
@@ -205,6 +230,17 @@ export class Shell implements ShellHandle {
     if (!this.running) return false
     this.running.abort()
     return true
+  }
+
+  async interruptible<T>(run: (io: Io) => Promise<T>): Promise<T> {
+    const outer = this.running
+    const controller = new AbortController()
+    this.running = controller
+    try {
+      return await run(this.deps.createIo(controller.signal))
+    } finally {
+      this.running = outer
+    }
   }
 
   /** The read-eval loop. Never returns. */
