@@ -94,7 +94,7 @@ export const otv: Command = {
     await runScene(io, [
       { type: 'print', text: 'Broadcast Message from root (/dev/ttyp5) ...', speed: 'slow' },
       { type: 'print', text: 'U HAVE TREAD UPON MY DOMAIN & MUST NOW SUFFER', speed: 'slow' },
-      { type: 'wait', prompt: '> ', pattern: /.*?WHO (:?A?RE?) (Y?O?U)\??.*?/i, retry: '...' },
+      { type: 'wait', prompt: '> ', pattern: /.*?WHO (:?A?RE?) (Y?O?U)\??.*?/i, retry: '...', retryType: 'info' },
       { type: 'print', text: 'CRASH OVERRIDE.', speed: 'slow' },
       { type: 'print', text: 'WHO WANTS TO KNOW?', speed: 'slow' },
       { type: 'wait', prompt: '> ', pattern: /^ACID BURN$/i, retry: 'WHO WANTS TO KNOW?' },
