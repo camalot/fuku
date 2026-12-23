@@ -69,6 +69,10 @@ export interface ShellHandle {
   leaveRoot(): boolean
   executeAsRoot(command: string | string[], signal: AbortSignal, loginShell?: boolean): Promise<number>
   executeScript(script: string, signal: AbortSignal): Promise<number>
+  writeHome(path: string, content: string, append?: boolean): void
+  mkdirHome(path: string, parents: boolean): void
+  removeHome(path: string, recursive: boolean, force: boolean): void
+  copyHome(source: string, target: string, recursive: boolean, move: boolean): void
   reboot(io: Io): Promise<void>
 }
 
@@ -109,6 +113,9 @@ export interface Command {
    * which is not in the filesystem and always wins over PATH lookups.
    */
   install?: string
+  /** Owner and permission bits for the installed executable. */
+  owner?: string
+  mode?: number
   /** Hide from `help`. */
   hidden?: boolean
   /** Require a non-guest login. */

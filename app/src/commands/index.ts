@@ -6,7 +6,7 @@ import { chat } from './chat'
 import { clear, date, echo, history, uname, which, whoami } from './core'
 import { alias, env, exportCommand, sh, source, unset } from './environment'
 import { crt, font, theme } from './display'
-import { cat, cd, ls, pwd } from './filesystem'
+import { cat, cd, cp, ls, mkdir, mv, pwd, rm, touch } from './filesystem'
 import { help, man } from './help'
 import { neofetch } from './neofetch'
 import { motd, status, telnet, telnetWrappers } from './network'
@@ -38,6 +38,11 @@ export const defaultCommands: readonly Command[] = [
   // files
   ls,
   cat,
+  mkdir,
+  touch,
+  rm,
+  cp,
+  mv,
   grep,
   head,
   tail,

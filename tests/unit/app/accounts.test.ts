@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { createTestTerminal } from '../../helpers/harness'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createTestTerminal, memoryStorage } from '../../helpers/harness'
+import { skipSceneDelays } from '../../helpers/scenes'
+
+afterEach(() => vi.restoreAllMocks())
 
 const goodPassword = 'StrongPass123!'
 
@@ -8,6 +11,14 @@ async function login(t: Awaited<ReturnType<typeof createTestTerminal>>, user = '
   await t.send(user)
   await t.send(goodPassword)
   await t.session.whenPrompt()
+}
+
+async function waitForInput(t: Awaited<ReturnType<typeof createTestTerminal>>, prompt: string): Promise<void> {
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    if (t.session.getSnapshot().input?.prompt === prompt) return
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  throw new Error(`Timed out waiting for prompt: ${prompt}`)
 }
 
 describe('simulated accounts', () => {
@@ -167,4 +178,79 @@ describe('simulated accounts', () => {
     await t.session.whenPrompt()
     expect(t.session.shell.user).toBe('alice')
   })
+
+  it('loads and persists separate home directories and profiles per user', async () => {
+    const storage = memoryStorage()
+    const t = await createTestTerminal({ storage })
+    await login(t, 'user1')
+    await t.run("echo 'export PROFILE_USER=one' > ~/.profile")
+    await t.run('echo private-one > ~/note')
+
+    await login(t, 'user2')
+    expect(t.session.shell.vfs.readFile('/home/user2/.profile')).toBe('# nothing to see here yet\n')
+    await t.run("echo 'export PROFILE_USER=two' > ~/.profile")
+    await t.run('echo private-two > ~/note')
+
+    await login(t, 'user1')
+    expect(t.session.shell.env.PROFILE_USER).toBe('one')
+    await t.run('cat ~/.profile')
+    expect(t.screen().at(-1)).toBe('export PROFILE_USER=one')
+    await t.run('cat ~/note')
+    expect(t.screen().at(-1)).toBe('private-one')
+
+    const reloaded = await createTestTerminal({ storage })
+    await login(reloaded, 'user2')
+    expect(reloaded.session.shell.env.PROFILE_USER).toBe('two')
+    await reloaded.run('cat ~/note')
+    expect(reloaded.screen().at(-1)).toBe('private-two')
+    expect(storage.getItem('fuku.home.guest')).toBeNull()
+  })
+
+  it('exposes ownership and rejects joshua execution by other users', async () => {
+    const t = await createTestTerminal()
+    await t.run('ls -l /usr/local/bin/joshua')
+    expect(t.text()).toMatch(/-rwxr--r-- 1 joshua\s+joshua/)
+    await t.run('joshua')
+    expect(t.session.shell.env['?']).toBe('126')
+    expect(t.text()).toContain('joshua: Permission denied')
+    await login(t, 'alice')
+    await t.run('/usr/local/bin/joshua')
+    expect(t.session.shell.env['?']).toBe('126')
+    expect(t.text()).toContain('/usr/local/bin/joshua: Permission denied')
+  })
+
+  it('reports invalid saved homes instead of replacing their data', async () => {
+    const storage = memoryStorage()
+    const corrupted = '{"type":"dir","children":{"injected":{"type":"exec","command":"joshua"}}}'
+    storage.setItem('fuku.home.alice', corrupted)
+    const t = await createTestTerminal({ storage })
+    await t.send('login')
+    await t.send('alice')
+    await t.send(goodPassword)
+    await t.session.whenPrompt()
+    expect(t.text()).toContain('invalid saved home directory')
+    expect(t.session.shell.user).toBe('guest')
+    expect(storage.getItem('fuku.home.alice')).toBe(corrupted)
+  })
+
+  it('runs the predefined joshua profile and logs out after the program succeeds', async () => {
+    skipSceneDelays()
+    const t = await createTestTerminal()
+    await t.send('login')
+    await t.send('joshua')
+    await t.send(goodPassword)
+    await waitForInput(t, '> ')
+    expect(t.session.getSnapshot().input?.prompt).toBe('> ')
+    expect(t.session.shell.vfs.readFile('/home/joshua/.profile')).toBe('/usr/local/bin/joshua && logout\n')
+    await t.send('hello')
+    await waitForInput(t, '> ')
+    await t.send('good')
+    await waitForInput(t, '> ')
+    await t.send('I changed it')
+    await waitForInput(t, '> ')
+    await t.send('no')
+    await waitForInput(t, 'login: ')
+    expect(t.session.getSnapshot().input?.prompt).toBe('login: ')
+    expect(t.session.shell.user).toBe('guest')
+  }, 15_000)
 })

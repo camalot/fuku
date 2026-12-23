@@ -43,12 +43,12 @@ describe('shell', () => {
     expect(t.screen().slice(-2)).toEqual(['first', 'second'])
   })
 
-  it('defers output redirects until filesystem writes are supported', async () => {
+  it('rejects output redirects for the read-only guest', async () => {
     const t = await createTestTerminal()
     await t.run('echo no > /tmp/out')
     await t.run("alias write='echo no > /tmp/alias-out'")
     await t.run('write')
-    expect(t.text()).toContain('redirection requires writable filesystem support')
+    expect(t.text()).toContain('Permission denied')
     expect(t.session.shell.vfs.exists('/tmp/out')).toBe(false)
     expect(t.session.shell.vfs.exists('/tmp/alias-out')).toBe(false)
   })

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTestTerminal } from '../../helpers/harness'
+import { skipSceneDelays } from '../../helpers/scenes'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -49,8 +50,14 @@ describe('interactive fun commands', () => {
 
   it('plays the computer interview and number mini-game', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.6)
+    skipSceneDelays()
     const t = await createTestTerminal()
-    await t.send('joshua')
+    await t.send('login')
+    await t.send('alice')
+    await t.send('StrongPass123!')
+    await t.session.whenPrompt()
+    await t.send('sudo joshua')
+    await t.send('StrongPass123!')
     await waitForInput(t, '> ')
     await t.send('hello')
     await waitForInput(t, '> ')
@@ -61,7 +68,11 @@ describe('interactive fun commands', () => {
     await t.send('yes')
     await waitForInput(t, 'TRY 1/5> ')
     await t.send('7')
+    await waitForInput(t, 'TRY 2/5> ')
+    expect(t.text()).toContain('TOO LOW.')
+    await t.send('600001')
+    await waitForInput(t, 'alice@fuku:~$ ')
     await t.session.whenPrompt()
-    expect(t.text()).toContain('YOU SOLVED IT. NICE WORK.')
+    expect(t.text()).toContain('CONGRATULATIONS! YOU GUESSED THE NUMBER.')
   }, 10_000)
 })

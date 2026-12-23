@@ -17,6 +17,9 @@ const VFS_MESSAGES: Record<string, string> = {
   ENOTDIR: 'Not a directory',
   EISDIR: 'Is a directory',
   EINVAL: 'Invalid argument',
+  EACCES: 'Permission denied',
+  EEXIST: 'File exists',
+  ENOTEMPTY: 'Directory not empty',
 }
 
 /** Turn a VfsError into the classic "No such file or directory" wording. */

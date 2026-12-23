@@ -2,6 +2,7 @@ import { Vfs } from '@fuku/shared'
 import type { ApiClient } from '../../app/src/api/client'
 import { createRegistry } from '../../app/src/commands'
 import { DisplayStore } from '../../app/src/settings/display'
+import type { HomeStorage } from '../../app/src/terminal/homes'
 import { TerminalSession } from '../../app/src/terminal/session'
 import type { Command } from '../../app/src/terminal/types'
 
@@ -18,13 +19,24 @@ export function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
 }
 
 /** A headless terminal: real shell, registry and VFS; fake API; no boot animation. */
-export async function createTestTerminal(options: { api?: Partial<ApiClient>; commands?: Command[] } = {}) {
+export function memoryStorage(): HomeStorage {
+  const entries = new Map<string, string>()
+  return {
+    getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => void entries.set(key, value),
+  }
+}
+
+export async function createTestTerminal(
+  options: { api?: Partial<ApiClient>; commands?: Command[]; storage?: HomeStorage } = {},
+) {
   const display = new DisplayStore()
   const session = new TerminalSession({
     registry: createRegistry(options.commands),
     api: fakeApi(options.api),
     display,
     vfs: new Vfs(),
+    storage: options.storage ?? memoryStorage(),
   })
   void session.start({ boot: false })
   await session.whenPrompt()

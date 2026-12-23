@@ -3,6 +3,7 @@ import type { ApiClient } from '../api/client'
 import { AbortError } from './abort'
 import { runBoot } from './boot'
 import { installCommands } from './install'
+import type { HomeStorage } from './homes'
 import type { CommandRegistry } from './registry'
 import { InteractiveScreen } from './screen'
 import { Shell } from './shell'
@@ -33,6 +34,7 @@ export interface SessionDeps {
   api: ApiClient
   display: DisplayHost
   vfs: Vfs
+  storage?: HomeStorage
 }
 
 interface ActiveRead {
@@ -74,6 +76,7 @@ export class TerminalSession {
     this.shell = new Shell({
       registry: deps.registry,
       vfs: deps.vfs,
+      storage: deps.storage,
       api: deps.api,
       display: deps.display,
       createIo: (signal, stdin, stdout) => this.createIo(signal, stdin, stdout),

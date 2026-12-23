@@ -16,4 +16,5 @@ export const session = new TerminalSession({
   api: createApiClient(),
   display: displayStore,
   vfs: new Vfs(),
+  storage: typeof localStorage === 'undefined' ? undefined : localStorage,
 })

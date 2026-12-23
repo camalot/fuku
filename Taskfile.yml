@@ -48,6 +48,15 @@ tasks:
     cmds:
       - pnpm build
 
+  ci:
+    desc: Run the CI checks (format, lint, typecheck, test, build)
+    cmds:
+      - task format:check
+      - task lint
+      - task typecheck
+      - task test
+      - task build
+
   container:build:
     desc: Build the production container image
     cmds:

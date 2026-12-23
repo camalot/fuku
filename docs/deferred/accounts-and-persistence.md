@@ -1,6 +1,6 @@
 # Accounts and persistence
 
-**Status:** Simulated terminal identities only; real accounts and persistence are not started.
+**Status:** Simulated identities with browser-local home directories; real accounts are not started.
 
 ## Goal
 
@@ -9,8 +9,8 @@ Let a visitor have an identity (a login, a home directory that keeps its files, 
 ## What exists today
 
 - Each terminal starts as `guest` with `/home/guest`. After a successful login, the
-  shell switches to `/home/<user>` and creates that directory in the in-memory VFS if
-  needed. `login` and `logout` prompt for a username and a password over 12 characters
+  shell switches to `/home/<user>` and loads its browser-local home directory.
+  `login` and `logout` prompt for a username and a password over 12 characters
   with uppercase, lowercase, a number, and a non-whitespace special character. Any
   password meeting that rule is accepted; it is not stored or verified against an
   account. Usernames are limited to safe path components.
@@ -19,9 +19,19 @@ Let a visitor have an identity (a login, a home directory that keeps its files, 
   users are not implemented. `exit` leaves the root shell. `reboot` requires root,
   replays terminal boot, and returns to guest without restarting the browser or server.
 - These client-side checks are a game mechanic, **not authentication or security**.
-  Do not use a real password. Nothing is persisted or protected from other clients.
-- The filesystem is read-only to the user and reset on every page load.
-- The only persisted state is display settings in `localStorage` (`fuku.display`).
+  Do not use a real password. Local data is not protected from other browser users.
+- Home files for logged-in users are saved in `localStorage` under `fuku.home.<user>`.
+  `guest` is read-only and has no saved home. `mkdir`, `touch`, `rm`, `cp`, `mv`,
+  and `>` / `>>` can write only inside the logged-in user's home, including when
+  using simulated root. The filesystem elsewhere remains read-only.
+- Each new home has a default `.profile`; saved changes replace that default.
+  Predefined profiles are configured in `app/src/terminal/homes.ts`. The `joshua`
+  profile runs `/usr/local/bin/joshua && logout`; its executable is owned by
+  `joshua` and only executable by that user or simulated root.
+- Browser storage is local to the browser and origin, can be cleared or unavailable,
+  and is not private from someone with access to the browser. The login and VFS
+  permissions are a simulation, not protection of the stored data.
+- Display settings are stored separately in `localStorage` (`fuku.display`).
 
 ## Open questions
 
@@ -33,16 +43,15 @@ Let a visitor have an identity (a login, a home directory that keeps its files, 
 
 ## Proposed approach
 
-1. Make the `Vfs` writable and add `mkdir`/`touch`/`rm`/`echo >` (see [shell-features.md](shell-features.md)).
-2. Persist `/home/<user>` only. The rest of the tree stays an immutable image. Save as a JSON diff via `PUT /api/fs/home` (debounced), load it with `GET /api/fs/tree` after boot.
-3. Start with anonymous persistence, then add `login`/`register` as normal commands using `io.readLine({ secret: true })`. The `secret` option already exists.
-4. Make the API session-aware: Fastify cookie plugin, a `request.user` decorator, and per-user scoping on every route that touches state.
+1. Keep browser-local persistence until real accounts are designed.
+2. If server persistence is added later, make the API session-aware and enforce
+   per-user authorization and quotas on the server.
 
 ## Tasks
 
 - [ ] Decide: anonymous id vs real accounts
-- [ ] Writable `Vfs` + file commands
-- [ ] Storage layer and schema
+- [x] Writable home directories and file commands
+- [x] Browser-local per-user home storage
 - [ ] `/api/fs/home` GET/PUT with quotas
 - [ ] `login` / `register` / `logout` / `passwd` commands (if accounts)
 - [ ] Tests for quota and path-escape attempts (`../..`)

@@ -7,19 +7,25 @@ import { splitPath } from './path'
 export interface VfsDir {
   type: 'dir'
   children: Record<string, VfsNode>
+  owner?: string
+  mode?: number
 }
 export interface VfsFile {
   type: 'file'
   content: string
+  owner?: string
+  mode?: number
 }
 /** An "executable" is a pointer to a registered terminal command (see app/src/commands). */
 export interface VfsExec {
   type: 'exec'
   command: string
+  owner?: string
+  mode?: number
 }
 export type VfsNode = VfsDir | VfsFile | VfsExec
 
-export type VfsErrorCode = 'ENOENT' | 'ENOTDIR' | 'EISDIR' | 'EINVAL'
+export type VfsErrorCode = 'ENOENT' | 'ENOTDIR' | 'EISDIR' | 'EINVAL' | 'EACCES' | 'EEXIST' | 'ENOTEMPTY'
 
 export class VfsError extends Error {
   constructor(
@@ -120,8 +126,36 @@ export class Vfs {
   }
 
   /** Install an executable pointing at the command named `command`. */
-  addExec(path: string, command: string): void {
-    this.setLeaf(path, { type: 'exec', command })
+  addExec(path: string, command: string, owner?: string, mode?: number): void {
+    this.setLeaf(path, {
+      type: 'exec',
+      command,
+      ...(owner === undefined ? {} : { owner }),
+      ...(mode === undefined ? {} : { mode }),
+    })
+  }
+
+  /** Replace a node without implicitly creating its parent directory. */
+  setNode(path: string, node: VfsNode): void {
+    const segments = splitPath(path)
+    const name = segments.pop()
+    if (name === undefined) throw new VfsError('EINVAL', path)
+    assertSafeName(name, path)
+    const parent = this.stat('/' + segments.join('/'))
+    if (!parent) throw new VfsError('ENOENT', path)
+    if (parent.type !== 'dir') throw new VfsError('ENOTDIR', path)
+    parent.children[name] = node
+  }
+
+  remove(path: string): void {
+    const segments = splitPath(path)
+    const name = segments.pop()
+    if (name === undefined) throw new VfsError('EINVAL', path)
+    const parent = this.stat('/' + segments.join('/'))
+    if (!parent) throw new VfsError('ENOENT', path)
+    if (parent.type !== 'dir') throw new VfsError('ENOTDIR', path)
+    if (!Object.hasOwn(parent.children, name)) throw new VfsError('ENOENT', path)
+    delete parent.children[name]
   }
 
   private setLeaf(path: string, leaf: VfsFile | VfsExec): void {

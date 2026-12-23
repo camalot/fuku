@@ -30,6 +30,13 @@
   --glow: rgba(255, 176, 0, 0.45);
 }
 
+:root[data-theme='red'] {
+  --fg: #ff4c4c;
+  --fg-dim: #cc3a3a;
+  --fg-bright: #ff9999;
+  --glow: rgba(255, 76, 76, 0.45);
+}
+
 :root[data-theme='white'] {
   --fg: #e6e6e1;
   --fg-dim: #a9a9a3;

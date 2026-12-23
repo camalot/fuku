@@ -1,6 +1,8 @@
-import { joinPath, resolvePath, SITE, type Vfs } from '@fuku/shared'
+import { joinPath, resolvePath, SITE, type Vfs, type VfsExec } from '@fuku/shared'
 import type { ApiClient } from '../api/client'
+import { vfsMessage } from '../commands/util'
 import { isAbortError } from './abort'
+import { HomeFilesystem, type HomeStorage } from './homes'
 import { ParseError, parse, tokenize, type ParsedCommand } from './parse'
 import type { CommandRegistry } from './registry'
 import type { Command, Completion, DisplayHost, Io, ShellHandle, Tone } from './types'
@@ -8,6 +10,7 @@ import type { Command, Completion, DisplayHost, Io, ShellHandle, Tone } from './
 export interface ShellDeps {
   registry: CommandRegistry
   vfs: Vfs
+  storage?: HomeStorage
   api: ApiClient
   display: DisplayHost
   /** Build an Io for one command. `signal` aborts when the user presses Ctrl+C. */
@@ -34,12 +37,17 @@ export class Shell implements ShellHandle {
   private root = false
   private rootParent: { user: string; cwd: string; home: string; oldpwd?: string } | null = null
   private identityVersion = 0
+  private account: string
+  private profilePending = true
+  private readonly homes: HomeFilesystem
 
   constructor(private readonly deps: ShellDeps) {
     this.user = deps.user ?? SITE.defaultUser
+    this.account = this.user
     this.authenticated = this.user !== SITE.defaultUser
     this.hostname = deps.hostname ?? SITE.hostname
     this.vfs = deps.vfs
+    this.homes = new HomeFilesystem(this.vfs, deps.storage)
     this.cwd = SITE.home
     this.env = Object.assign(Object.create(null) as Record<string, string>, {
       HOME: SITE.home,
@@ -69,12 +77,15 @@ export class Shell implements ShellHandle {
       throw new Error('invalid username')
     }
     const home = user === SITE.defaultUser ? SITE.home : `/home/${user}`
-    this.vfs.mkdirp(home)
+    if (user !== SITE.defaultUser) this.homes.load(user)
+    else this.vfs.mkdirp(home)
     this.user = user
+    this.account = user
     this.authenticated = user !== SITE.defaultUser
     this.root = false
     this.rootParent = null
     this.identityVersion++
+    this.profilePending = true
     this.cwd = home
     this.env.HOME = home
     this.env.PWD = this.cwd
@@ -155,6 +166,22 @@ export class Shell implements ShellHandle {
     return resolvePath(this.cwd, path)
   }
 
+  writeHome(path: string, content: string, append = false): void {
+    this.homes.write(this.account, this.resolve(path), content, append)
+  }
+
+  mkdirHome(path: string, parents: boolean): void {
+    this.homes.mkdir(this.account, this.resolve(path), parents)
+  }
+
+  removeHome(path: string, recursive: boolean, force: boolean): void {
+    this.homes.remove(this.account, this.resolve(path), recursive, force)
+  }
+
+  copyHome(source: string, target: string, recursive: boolean, move: boolean): void {
+    this.homes.copy(this.account, this.resolve(source), this.resolve(target), recursive, move)
+  }
+
   locate(name: string): { command: Command; path?: string } | null {
     const builtin = this.deps.registry.get(name)
     if (builtin && !builtin.install) return { command: builtin }
@@ -183,15 +210,23 @@ export class Shell implements ShellHandle {
   /** The read-eval loop. Never returns. */
   async run(): Promise<never> {
     const io = this.deps.createIo()
-    try {
-      await this.executeScript(
-        this.vfs.readFile(`${this.env.HOME ?? SITE.home}/.profile`),
-        new AbortController().signal,
-      )
-    } catch (err) {
-      io.error(`fush: .profile: ${err instanceof Error ? err.message : String(err)}`)
-    }
     for (;;) {
+      if (this.profilePending) {
+        this.profilePending = false
+        const path = `/home/${this.account}/.profile`
+        if (this.vfs.exists(path)) {
+          const controller = new AbortController()
+          this.running = controller
+          try {
+            await this.executeScript(this.vfs.readFile(path), controller.signal)
+          } catch (err) {
+            if (!isAbortError(err)) io.error(`fush: .profile: ${err instanceof Error ? err.message : String(err)}`)
+          } finally {
+            this.running = null
+          }
+          continue
+        }
+      }
       const line = await io.readLine({
         prompt: this.prompt(),
         history: this.history,
@@ -230,6 +265,7 @@ export class Shell implements ShellHandle {
 
   async executeScript(script: string, signal: AbortSignal): Promise<number> {
     let status = Number(this.env['?'])
+    const version = this.identityVersion
     for (const line of script.split(/\r?\n/)) {
       if (!line.trim() || line.trimStart().startsWith('#')) continue
       let program
@@ -244,12 +280,14 @@ export class Shell implements ShellHandle {
       }
       status = await this.runProgram(program, signal)
       this.setStatus(status)
+      if (this.identityVersion !== version || signal.aborted) break
     }
     return status
   }
 
   private async runProgram(program: ReturnType<typeof parse>, signal: AbortSignal): Promise<number> {
     let status = 0
+    const version = this.identityVersion
     for (const chain of program.chains) {
       let runNext = true
       for (let i = 0; i < chain.pipelines.length; i++) {
@@ -259,6 +297,7 @@ export class Shell implements ShellHandle {
         }
         status = await this.runPipeline(chain.pipelines[i]!.commands, signal)
         this.setStatus(status)
+        if (this.identityVersion !== version || signal.aborted) return status
         const operator = chain.operators[i]
         runNext = operator === undefined || (operator === '&&' ? status === 0 : status !== 0)
       }
@@ -276,14 +315,10 @@ export class Shell implements ShellHandle {
           ? original
           : (parse(original.source, this.env).chains[0]?.pipelines[0]?.commands[0] ?? original)
       const parsed = this.expandAlias(current)
-      const outputRedirect = parsed.redirects.find(redirect => redirect.type === 'output' || redirect.type === 'append')
-      if (outputRedirect) {
-        const io = this.deps.createIo(signal)
-        io.error(
-          `fush: ${outputRedirect.type === 'append' ? '>>' : '>'} redirection requires writable filesystem support`,
-        )
-        return 2
-      }
+      const outputRedirects = parsed.redirects.filter(
+        redirect => redirect.type === 'output' || redirect.type === 'append',
+      )
+      const outputRedirect = outputRedirects.at(-1)
 
       const inputRedirect = parsed.redirects.find(redirect => redirect.type === 'input')
       if (inputRedirect) {
@@ -303,12 +338,30 @@ export class Shell implements ShellHandle {
       if (!name) return 0
       let captured = ''
       const isLast = i === commands.length - 1
-      const stdout = isLast ? undefined : (text: string) => (captured += text)
+      const redirectAccount = this.account
+      const redirectPath = outputRedirect ? this.resolve(outputRedirect.target) : undefined
+      for (const redirect of outputRedirects) {
+        try {
+          this.homes.write(redirectAccount, this.resolve(redirect.target), '', redirect.type === 'append')
+        } catch (err) {
+          this.deps.createIo(signal).error(`fush: ${redirect.target}: ${vfsMessage(err)}`)
+          return 1
+        }
+      }
+      const stdout = outputRedirect || !isLast ? (text: string) => (captured += text) : undefined
       status =
         args[0] === '--help' || args[0] === '-h'
           ? await this.runCommand('help', [name], signal, input, stdout)
           : await this.runCommand(name, args, signal, input, stdout)
-      input = textInput(captured)
+      if (outputRedirect && redirectPath) {
+        try {
+          this.homes.write(redirectAccount, redirectPath, captured, true)
+        } catch (err) {
+          this.deps.createIo(signal).error(`fush: ${outputRedirect.target}: ${vfsMessage(err)}`)
+          return 1
+        }
+      }
+      input = textInput(outputRedirect ? '' : captured)
     }
     return status
   }
@@ -481,14 +534,26 @@ export class Shell implements ShellHandle {
   private lookup(name: string): { command: Command } | { error: string; code: number } {
     if (!name.includes('/')) {
       const found = this.locate(name)
-      return found ? { command: found.command } : { error: `fush: ${name}: command not found`, code: 127 }
+      if (!found) return { error: `fush: ${name}: command not found`, code: 127 }
+      const node = found.path ? this.vfs.stat(found.path) : undefined
+      if (node?.type === 'exec' && !this.canExecute(node)) {
+        return { error: `fush: ${name}: Permission denied`, code: 126 }
+      }
+      return { command: found.command }
     }
     const node = this.vfs.stat(this.resolve(name))
     if (!node) return { error: `fush: ${name}: No such file or directory`, code: 127 }
     if (node.type === 'dir') return { error: `fush: ${name}: Is a directory`, code: 126 }
     if (node.type === 'file') return { error: `fush: ${name}: Permission denied`, code: 126 }
+    if (!this.canExecute(node)) return { error: `fush: ${name}: Permission denied`, code: 126 }
     const command = this.deps.registry.get(node.command)
     return command ? { command } : { error: `fush: ${name}: cannot execute binary file`, code: 126 }
+  }
+
+  private canExecute(node: VfsExec): boolean {
+    if (this.root) return true
+    const mode = node.mode ?? 0o755
+    return (mode & (this.user === (node.owner ?? 'root') ? 0o100 : 0o001)) !== 0
   }
 }
 

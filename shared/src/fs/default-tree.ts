@@ -1,8 +1,16 @@
 import { SITE } from '../meta'
 import { type VfsDir, type VfsNode } from './vfs'
 
-const dir = (children: Record<string, VfsNode> = {}): VfsDir => ({ type: 'dir', children })
-const file = (content: string): VfsNode => ({ type: 'file', content })
+const dir = (children: Record<string, VfsNode> = {}, owner?: string): VfsDir => ({
+  type: 'dir',
+  children,
+  ...(owner === undefined ? {} : { owner }),
+})
+const file = (content: string, owner?: string): VfsNode => ({
+  type: 'file',
+  content,
+  ...(owner === undefined ? {} : { owner }),
+})
 
 const MOTD = `
  ███████╗██╗   ██╗██╗  ██╗██╗   ██╗
@@ -56,11 +64,14 @@ export function createDefaultTree(): VfsDir {
       'os-release': file(`NAME="FUKU/OS"\nVERSION="${SITE.version}"\nID=fuku\nHOME_URL="https://fuku.io"\n`),
     }),
     home: dir({
-      guest: dir({
-        'README.txt': file(README),
-        '.plan': file('Wondering what to build next.\n'),
-        '.profile': file('# nothing to see here yet\n'),
-      }),
+      guest: dir(
+        {
+          'README.txt': file(README, 'guest'),
+          '.plan': file('Wondering what to build next.\n', 'guest'),
+          '.profile': file('# nothing to see here yet\n', 'guest'),
+        },
+        'guest',
+      ),
     }),
     var: dir({ log: dir() }),
     tmp: dir(),
